@@ -30,7 +30,7 @@ export default function ProductionCorrectionDialog(props:FeatureProps&{entry:str
    {!eligible?<p role="alert">{t('permissionError')}</p>:<>
    {read.loading&&<p role="status">{t('loading')}</p>}
    {read.error&&<p role="alert">{t(read.error)} <button onClick={read.reload}>{t('refresh')}</button></p>}
-   {context&&(!receipt||receipt.entry_id===entry)&&<header><strong><bdi>{context.request_code} · {context.item_code}</bdi></strong><p dir="auto">{lang==='ar'?context.product_name_ar||context.product_name:context.product_name}</p></header>}
+   {context&&(!receipt||receipt.entry_id===entry)&&<header><strong><bdi>{context.item_code||t('notAvailable')}</bdi></strong><p dir="auto">{lang==='ar'?context.product_name_ar||context.product_name:context.product_name}</p></header>}
    {receipt?<div role="status"><h3>{t(receipt.status==='PENDING'?'pcPendingSuccess':'pcApprovedSuccess')}</h3><p>{t('pcOfficialNow')}: <bdi>{quantity((receipt.applied_values||receipt.original_values).good)}</bdi> · {t('historyScrap')}: <bdi>{quantity((receipt.applied_values||receipt.original_values).scrap_kg,true)}</bdi></p><button className="primary" onClick={onClose}>{t('close')}</button></div>:
    context&&<form onSubmit={e=>{e.preventDefault();if(!valid||!eligible||locked)return;void action.run('submit',correctionPayload(context,draft,picks,confirmed));}}>
     <fieldset disabled={locked||!eligible||read.loading||!!read.error}>

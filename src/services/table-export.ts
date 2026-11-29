@@ -42,7 +42,7 @@ export function qualityReport(dataset: TableDataset, language: 'en' | 'ar', rows
   const t = (key: string) => dictionary[key] || key;
   const named = (r: Record<string, unknown>, key: string) => language === 'ar' ? r[key + '_ar'] || r[key] : r[key];
   const definitions: [string, string, ExportColumn['type']?][] = [
-    ['request_code', 'productionOrder'], ['item_code', 'tableExportItem'], ['line_name', 'line'], ['shift_name', 'productionShift'],
+    ['item_code', 'productionOrder'], ['line_name', 'line'], ['shift_name', 'productionShift'],
     ['shift_date', 'qualityShiftDate'], ['product_code', 'code'], ['product_name', 'product'],
     ...(dataset === 'quality-production' ? [
       ['recorded_good', 'tableExportGross', 'number'], ['current_good', 'qualityCorrected', 'number'],

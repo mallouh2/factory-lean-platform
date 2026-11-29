@@ -6,6 +6,8 @@ This is the Factory Lean business reference for Advanced Planning and Scheduling
 
 ## Purpose and scope
 
+Use the [Operations Research and Industrial Engineering methodology](operations-research-methodology.md) to document model design, reproducibility, and evidence. The approved business rules and decision register continue to govern APS behavior and authorization.
+
 Optimize delivery reliability, time, setups, startup and restart, waste, materials, finite capacity, storage, inventory investment and operational stability across the factory. Avoid unnecessary production and idle-time targets. Manual Planning stays available. Smart Planning is optional and progressively configurable.
 
 Use plastic pipe extrusion as the first product and validation case. The architecture should accommodate continuous, batch and discrete production across plastics, aluminum window and door fabrication, food and beverage, pharmaceuticals, cardboard and packaging, and detergents and paint. Aluminum smelting and primary production, automotive, aerospace, petrochemicals, heavy industry, furniture, garments and other specialist industries are outside scope. Use shared capabilities and configurable characteristics across industries. Food and pharmaceutical shelf-life, GMP, allergens and detailed regulatory workflows require separate requirements and approval. Expiration-aware planning is a future concept. APS coverage conveys no regulatory compliance.

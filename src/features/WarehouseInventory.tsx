@@ -55,13 +55,15 @@ export default function WarehouseInventory(props:FeatureProps & {
  async function run(name:string,args:Record<string,unknown>){
   if(submitting.current)return;submitting.current=true;setBusy(true);setNotice('');
   const key=JSON.stringify([name,args]);if(retry.current?.key!==key)retry.current={key,id:crypto.randomUUID()};
-  try{await command(name,{factory:s.factory?.id,...args,...(name==='confirm_warehouse_replenishment'?{request_id:retry.current.id}:{})});
+  try{await command(name,{factory:s.factory?.id,...args,...(['confirm_warehouse_replenishment','aps_reconcile_existing_stock'].includes(name)?{request_id:retry.current.id}:{})});
    retry.current=null;setDecision(null);setMaterial(null);setNotice('saved');read.refresh();onChanged();
   }catch(error){setNotice(error instanceof Error?error.message:'error');read.refresh();}
   finally{submitting.current=false;setBusy(false);}
  }
  const choose=(row:InventoryRow,action:string)=>{setDecision({row,action});setQuantity(row.suggested_quantity==null?'':String(row.suggested_quantity));setNotice('');};
  const actions=(row:InventoryRow)=>can('warehouse','edit')?<div className="inventory-actions">
+ {row.item_type==='FINISHED_GOOD'&&row.unit&&Number(row.available)>0&&can('orders','edit')&&can('sales_orders','view')&&
+  <button onClick={()=>choose(row,'allocate')}>{t('apsAllocateExistingStock')}</button>}
  {(row.can_produce||(row.can_purchase&&row.supply_source==='BOTH')) && <button onClick={()=>choose(row,row.supply_source==='BOTH'?'choose':'produce')}>{t(row.supply_source==='BOTH'?'inventoryChooseSource':'inventoryCreateProduction')}</button>}
  {row.can_purchase&&row.supply_source==='EXTERNAL'&&<button onClick={()=>{choose(row,'purchase');purchasing.clearError();}}>{t('purchaseCreate')}</button>}
  {row.supply_source!=='MANUFACTURED'&&<button onClick={()=>onReceive(row)}>{t('receiveStock')}</button>}
@@ -98,9 +100,16 @@ export default function WarehouseInventory(props:FeatureProps & {
  {invalid&&<p role="alert">{t('fulfillmentInvalid')}</p>}
  <div className="row-actions"><button onClick={()=>{update(filterColumn,undefined);setFilterColumn('');}}>{t('inventoryClearFilter')}</button>
  <button className="primary" onClick={()=>{if(!validInventoryFilters({[filterColumn]:draft})){setInvalid(true);return;}update(filterColumn,draft===''||(Array.isArray(draft)&&!draft.length)?undefined:draft);setFilterColumn('');}}>{t('inventoryApply')}</button></div></Dialog>}
- {decision&&<Dialog {...props} title={t(decision.action==='choose'?'inventoryChooseSource':decision.action==='purchase'?'purchaseConfirm':'inventoryConfirmProduction')} t={t} onClose={()=>{if(!busy&&!purchasing.busy)setDecision(null);}}>
+ {decision&&<Dialog {...props} title={t(decision.action==='allocate'?'apsAllocateExistingStock':decision.action==='choose'?'inventoryChooseSource':decision.action==='purchase'?'purchaseConfirm':'inventoryConfirmProduction')} t={t} onClose={()=>{if(!busy&&!purchasing.busy)setDecision(null);}}>
  <strong>{cell(decision.row,'name')}</strong>
- {decision.action==='choose'?<div className="row-actions"><button onClick={()=>choose(decision.row,'produce')}>{t('inventoryProduceInternally')}</button><button onClick={()=>{choose(decision.row,'purchase');purchasing.clearError();}}>{t('inventoryPurchaseExternally')}</button></div>:decision.action==='purchase'?<form onSubmit={async e=>{e.preventDefault();if(await purchasing.run('purchase_stock',{item:decision.row.id,unit:decision.row.unit,projected:decision.row.projected,quantity:Number(quantity)})){setDecision(null);read.refresh();onChanged();}}}><fieldset disabled={purchasing.busy}>
+ {decision.action==='allocate'?<form onSubmit={e=>{e.preventDefault();void run('aps_reconcile_existing_stock',{
+  product:decision.row.id,unit:decision.row.unit,expected_available:decision.row.available,
+ });}}><fieldset disabled={busy}>
+  <dl className="inventory-confirm-values"><div><dt>{t('whAvailable')}</dt><dd><bdi>{cell(decision.row,'available')} {cell(decision.row,'unit')}</bdi></dd></div></dl>
+  <p>{t('apsAllocateExistingStockHelp')}</p>
+  <div className="row-actions"><button type="button" onClick={()=>setDecision(null)}>{t('cancel')}</button>
+   <button className="primary">{t(busy?'loading':'apsAllocateExistingStock')}</button></div>
+ </fieldset></form>:decision.action==='choose'?<div className="row-actions"><button onClick={()=>choose(decision.row,'produce')}>{t('inventoryProduceInternally')}</button><button onClick={()=>{choose(decision.row,'purchase');purchasing.clearError();}}>{t('inventoryPurchaseExternally')}</button></div>:decision.action==='purchase'?<form onSubmit={async e=>{e.preventDefault();if(await purchasing.run('purchase_stock',{item:decision.row.id,unit:decision.row.unit,projected:decision.row.projected,quantity:Number(quantity)})){setDecision(null);read.refresh();onChanged();}}}><fieldset disabled={purchasing.busy}>
  <dl className="inventory-confirm-values">{['on_hand','projected','minimum_stock','maximum_stock'].map(key=><div key={key}><dt>{key==='projected'&&projectedQuantity(decision.row.projected).shortage?t('whExpectedShortage'):title(key)}</dt><dd>{key==='projected'?number(projectedQuantity(decision.row.projected).quantity):cell(decision.row,key)} {cell(decision.row,'unit')}</dd></div>)}</dl>
  <Field label={t('inventorySuggested')}><input required type="number" min="0.000001" step="any" value={quantity} onChange={e=>setQuantity(e.target.value)}/></Field>{decision.row.suggested_quantity==null&&<p>{t('inventoryMissingMax')}</p>}
  {purchasing.error&&<p role="alert">{t(purchasing.error)}</p>}<div className="row-actions"><button type="button" onClick={()=>setDecision(null)}>{t('cancel')}</button><button className="primary" disabled={purchasing.busy||Number(quantity)<=0}>{t('purchaseConfirm')}</button></div></fieldset></form>:

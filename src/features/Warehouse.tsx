@@ -25,8 +25,11 @@ export default function Warehouse(props: FeatureProps & {initialWorkspace?:'inve
   const [quantity, setQuantity] = useState(''), [reason, setReason] = useState(''), [busy, setBusy] = useState(false), [notice, setNotice] = useState('');
   const [dispatch, setDispatch] = useState<{ order: SalesOrder; line?: SalesLine } | null>(null);
   const [dispatchQuantity,setDispatchQuantity]=useState<string|null>(null);
-  const pool=useFulfillment<{rows:{id:string;ordered:string;reserved:string;dispatched:string;outstanding:string;dispatchable:string;source_assigned:string}[]}>(s,'pool',1,!!dispatch,{order:dispatch?.order.id||''});
+  const pool=useFulfillment<{complete_order_dispatchable:boolean;rows:{id:string;ordered:string;reserved:string;dispatched:string;outstanding:string;dispatchable:string;source_assigned:string;allows_partial:boolean}[]}>(s,'pool',1,!!dispatch,{order:dispatch?.order.id||''});
   const poolLine=pool.data?.rows.find(line=>line.id===dispatch?.line?.id),dispatchAmount=dispatchQuantity??poolLine?.dispatchable??'';
+  const completeShipment=poolLine?.allows_partial===false;
+  const canDispatch=!busy&&!pool.busy&&!pool.error&&can('warehouse','issue')&&!!dispatch?.line&&!!poolLine&&
+    (completeShipment?pool.data?.complete_order_dispatchable===true:quantityValid(dispatchAmount,dispatch.line.unit,poolLine.dispatchable));
   const [adjustPicks,setAdjustPicks]=useState<SourcePick[]>([]),[adjustValid,setAdjustValid]=useState(false);
   const retry = useRef<{ key: string; id: string } | null>(null);
   const [revision, setRevision] = useState(0), [receiveRow,setReceiveRow] = useState<InventoryRow|null>(null);
@@ -72,14 +75,21 @@ export default function Warehouse(props: FeatureProps & {initialWorkspace?:'inve
       <p>{t('dispatchConfirm')}</p><strong><bdi dir="ltr">{dispatch.order.code}</bdi> · {dispatch.order.customer_reference}</strong>
       {dispatch.line&&<div><p><ProductIdentity productId={dispatch.line.product_id}>{lang==='ar'?dispatch.line.product_name_ar||dispatch.line.product_name:dispatch.line.product_name}</ProductIdentity> · {t(dispatch.line.unit)}</p>
        {pool.busy&&<p role="status">{t('loading')}</p>}{pool.error&&<p role="alert">{t(pool.error)}</p>}
-       {poolLine&&<><dl className="quality-context"><div><dt>{t('quantity')}</dt><dd>{poolLine.ordered}</dd></div><div><dt>{t('stockReserved')}</dt><dd>{poolLine.reserved}</dd></div><div><dt>{t('stockDispatched')}</dt><dd>{poolLine.dispatched}</dd></div><div><dt>{lang==='ar'?'المتاح للإرسال الآن':'Dispatchable now'}</dt><dd>{poolLine.dispatchable}</dd></div><div><dt>{lang==='ar'?'المتبقي للعميل':'Outstanding for customer'}</dt><dd>{poolLine.outstanding}</dd></div></dl>
-       <Field label={(lang==='ar'?'كمية الإرسال':'Dispatch quantity')+' · '+t(dispatch.line.unit)}><input inputMode="decimal" value={dispatchAmount} onChange={e=>setDispatchQuantity(e.target.value)}/></Field>
-       <p>{lang==='ar'?'المتبقي بعد الإرسال':'Remaining after dispatch'}: {quantityValid(dispatchAmount,dispatch.line.unit,poolLine.dispatchable)?decimalSubtract(poolLine.outstanding,dispatchAmount):'—'} {t(dispatch.line.unit)}</p>
-       {decimalCompare(poolLine.dispatchable,'0')!==1&&<p role="status">{lang==='ar'?'بعض المخزون محفوظ بشكل منفصل أو موقوف من الجودة. راجع تفاصيل المخزون قبل الإرسال.':'Some stock is kept separately or held by Quality. Review stock details before dispatch.'}</p>}</>}
+       {poolLine&&<><dl className="quality-context"><div><dt>{t('quantity')}</dt><dd>{poolLine.ordered}</dd></div><div><dt>{t('stockReserved')}</dt><dd>{poolLine.reserved}</dd></div><div><dt>{t('stockDispatched')}</dt><dd>{poolLine.dispatched}</dd></div>{!completeShipment&&<div><dt>{lang==='ar'?'المتاح للإرسال الآن':'Dispatchable now'}</dt><dd>{poolLine.dispatchable}</dd></div>}<div><dt>{lang==='ar'?'المتبقي للعميل':'Outstanding for customer'}</dt><dd>{poolLine.outstanding}</dd></div></dl>
+       {completeShipment?<p role="status">{t(pool.data?.complete_order_dispatchable?'fullCustomerShipmentReady':'fullCustomerShipmentPending')}</p>:<>
+         <Field label={(lang==='ar'?'كمية الإرسال':'Dispatch quantity')+' · '+t(dispatch.line.unit)}><input inputMode="decimal" value={dispatchAmount} onChange={e=>setDispatchQuantity(e.target.value)}/></Field>
+         <p>{lang==='ar'?'المتبقي بعد الإرسال':'Remaining after dispatch'}: {quantityValid(dispatchAmount,dispatch.line.unit,poolLine.dispatchable)?decimalSubtract(poolLine.outstanding,dispatchAmount):'—'} {t(dispatch.line.unit)}</p>
+         {decimalCompare(poolLine.dispatchable,'0')!==1&&<p role="status">{lang==='ar'?'بعض المخزون محفوظ بشكل منفصل أو موقوف من الجودة. راجع تفاصيل المخزون قبل الإرسال.':'Some stock is kept separately or held by Quality. Review stock details before dispatch.'}</p>}
+       </>}</>}
       </div>}
+      {!can('warehouse','issue') && <p role="status">{t('permissionError')}</p>}
       {notice && notice !== 'saved' && <p role="alert">{t(notice)}</p>}
       <div className="row-actions"><button disabled={busy} onClick={() => setDispatch(null)}>{t('cancel')}</button>
-        <button className="primary" disabled={busy||pool.busy||!!pool.error||!poolLine||!dispatch.line||!quantityValid(dispatchAmount,dispatch.line.unit,poolLine.dispatchable)} onClick={()=>dispatch.line&&void run('dispatch_sales_quantity',{sales_order:dispatch.order.id,line:dispatch.line.id,quantity:dispatchAmount})}>{t('confirmDispatch')}</button></div>
+        <button className="primary" disabled={!canDispatch} onClick={()=>{
+          if(!canDispatch||!dispatch.line)return;
+          if(completeShipment)void run('dispatch_sales_order',{sales_order:dispatch.order.id,line:null});
+          else void run('dispatch_sales_quantity',{sales_order:dispatch.order.id,line:dispatch.line.id,quantity:dispatchAmount});
+        }}>{t(completeShipment?'dispatchCompleteOrder':'confirmDispatch')}</button></div>
     </Dialog>}
     {dialog==='warehouses'&&<Dialog {...props} title={lang==='ar'?'إدارة المستودعات':'Manage Warehouses'} busy={busy} onClose={()=>{if(!busy)setDialog('');}}><WarehouseDefinitions {...props} onBusyChange={setBusy}/></Dialog>}
     {dialog && dialog!=='warehouses' && <Dialog {...props} title={t(dialog === 'configure' ? 'configureStock' : 'adjustStock')} t={t} onClose={() => { if (!busy) setDialog(''); }}>

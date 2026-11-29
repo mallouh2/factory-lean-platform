@@ -5,6 +5,7 @@ import { Dialog, Field, formatTime, localName } from '@/components/ui';
 import ProductIdentity from '@/components/ProductIdentity';
 import ManufacturedOutput from './ManufacturedOutput';
 import { historyQuery, parseHistoryQuery, selectedHistoryValues } from '@/utils/production-history.mjs';
+import { CombinedProductionHistory } from './CombinedProductionPlanning';
 import type { FeatureProps } from './types';
 import type { Row } from '@/types';
 import TableExport from '@/components/TableExport';
@@ -74,12 +75,12 @@ export default function ProductionHistory({snapshot:s,t,lang,can,command,onCorre
   useEffect(()=>{
     const controller=new AbortController();setBusy(true);setError('');
     fetch(`/api/production-history?${query}`,{signal:controller.signal,cache:'no-store'})
-      .then(async r=>{if(!r.ok)throw Error('error');return r.json();}).then(data=>{if(!controller.signal.aborted)setResult({query,data});}).catch(e=>{if(!controller.signal.aborted)setError(e.message);}).finally(()=>{if(!controller.signal.aborted)setBusy(false);});
+      .then(async r=>{if(!r.ok)throw Error(r.status===422?'historyOrderScopeLimit':'error');return r.json();}).then(data=>{if(!controller.signal.aborted)setResult({query,data});}).catch(e=>{if(!controller.signal.aborted)setError(e.message);}).finally(()=>{if(!controller.signal.aborted)setBusy(false);});
     return ()=>controller.abort();
   },[query,s.fetchedAt,retry]);
   const valueQuery=new URLSearchParams({factory,field:menu,search,values_page:String(valuesPage)}).toString();
   useEffect(()=>{
-    if(!['request','product','unit','technician','shift'].includes(menu))return;
+    if(!['order','product','unit','technician','shift'].includes(menu))return;
     const controller=new AbortController();
     fetch('/api/production-history?'+valueQuery,{signal:controller.signal,cache:'no-store'}).then(async r=>{if(!r.ok)throw Error('dataWarning');return r.json();})
       .then(data=>{if(!controller.signal.aborted)setValues({query:valueQuery,...data});}).catch(e=>{if(!controller.signal.aborted)setMenuError(e.message);});
@@ -99,10 +100,10 @@ export default function ProductionHistory({snapshot:s,t,lang,can,command,onCorre
     const next={...old};for(const k of key==='date'?['from','to']:['good','scrap','unfinished'].includes(key)?[key,key+'_op',key+'_min',key+'_max',...(key==='scrap'?['minimum_scrap','scrap_metric','scrap_scope']:[])]:[key])delete next[k];
     if(!['good','scrap','unfinished'].some(k=>next[k+'_op']))delete next.measurement_unit;
     return next;});setPage(1);}
-  const filterColumns=[['date','historyRecordedDate'],['shift','productionShift'],['unit','recordingUnit'],['request','historyOrder'],['product','product'],['technician','recordingTechnician'],['good','recordingGood'],['scrap','leanDiscardedLegacy'],['unfinished','unfinishedQuantity'],['corrected','historyCorrections']];
+  const filterColumns=[['date','historyRecordedDate'],['shift','productionShift'],['unit','recordingUnit'],['order','historyOrder'],['product','product'],['technician','recordingTechnician'],['good','recordingGood'],['scrap','leanDiscardedLegacy'],['unfinished','unfinishedQuantity'],['corrected','historyCorrections']];
   const active=(key:string)=>key==='date'?Boolean(filters.from||filters.to):['good','scrap','unfinished'].includes(key)?Boolean(filters[key+'_op']||filters[key]==='has'||filters.minimum_scrap):Boolean(filters[key]&&filters[key]!=='all');
   const popoverId='history-column-filter-'+factory;
-  const sources:Record<string,string>={request:'requests',product:'products',unit:'units',technician:'technicians',shift:'shifts'};
+  const sources:Record<string,string>={order:'orders',product:'products',unit:'units',technician:'technicians',shift:'shifts'};
   const categorical=Boolean(sources[menu]);
   const valueRows=values?.query===valueQuery?values.rows:!search&&valuesPage===1?(options[sources[menu]] || []):[];
   const corrected=(row:Row)=>Boolean(row.corrected);
@@ -129,7 +130,7 @@ export default function ProductionHistory({snapshot:s,t,lang,can,command,onCorre
     }
     if(key==='shift')return name(row,'shift');
     if(key==='line')return row.line_id===null||(!row.line_id&&row.work_center_id)?t('notAvailable'):name(row,'unit');
-    if(key==='order')return <OrderReference reference={row.item_code||row.request_code} item={row.item_id||row.order_id}/>;
+    if(key==='order')return row.item_code ? <OrderReference reference={row.item_code} item={row.item_id||row.order_id}/> : t('notAvailable');
     if(key==='product')return <ProductIdentity productId={row.product_id} productItemId={row.order_id}>{name(row,'product')}</ProductIdentity>;
     if(key==='good')return <bdi title={String(row.effective_good??'')}>{quantity(row.effective_good,row.unit)}</bdi>;
     if(key==='scrap'){
@@ -211,7 +212,11 @@ export default function ProductionHistory({snapshot:s,t,lang,can,command,onCorre
     </article>)}</div>
     <nav className="history-pagination" aria-label={t('historyPages')}><button disabled={busy || page<=1} onClick={()=>setPage(x=>x-1)}>{t('previous')}</button><span>{t('historyRecords')}: {q(result.total)} · {q(page)} / {q(Math.max(1,Math.ceil(result.total/50)))}</span><button disabled={busy || page*50>=result.total} onClick={()=>setPage(x=>x+1)}>{t('next')}</button></nav></>}
     {showDetails&&selected&&can('orders','view')&&<Dialog title={t('historyViewDetails')} t={t} onClose={()=>{setShowDetails(false);setTimeout(()=>document.getElementById(actionsId+'-trigger')?.focus(),0);}} className="history-v2-details" headerActions={onLanguageChange&&<button type="button" onClick={onLanguageChange}>{lang==='ar'?'English':'العربية'}</button>}>
-      <div className="history-details-body"><header><strong><bdi>{String(selected.request_code||selected.item_code||'')}</bdi></strong>{selected.item_code&&selected.item_code!==selected.request_code&&<p className="muted"><bdi>{String(selected.item_code)}</bdi></p>}<p>{name(selected,'product')}</p></header>
+      <div className="history-details-body"><header className="history-details-identity">
+        <strong><bdi dir="ltr" className="history-details-reference">{String(selected.item_code||t('notAvailable'))}</bdi></strong>
+        <span className="history-details-product">{name(selected,'product')}</span>
+      </header>
+      <CombinedProductionHistory snapshot={s} t={t} lang={lang} can={can} item={String(selected.item_id||selected.order_id||'')} entry={String(selected.id)}/>
       <dl className="history-operational-details">
         <div><dt>{t('historyTotalAtEntry')}</dt><dd><bdi>{quantity(selected.running_good,selected.unit)}</bdi></dd></div>
         <div><dt>{t('historyRemainingAtEntry')}</dt><dd><bdi>{quantity(selected.remaining_quantity,selected.unit)}</bdi></dd></div>

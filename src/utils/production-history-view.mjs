@@ -2,7 +2,7 @@ import {decimalCompare} from './quality-quantities.mjs';
 
 export const historyColumns = [
   ['date','date','date'],['shift','productionShift','shift'],['line','historyLine','unit'],
-  ['order','historyOrder','request'],['product','product','product'],['good','historyGood','good'],['scrap','historyScrap',''],
+  ['order','historyOrder','order'],['product','product','product'],['good','historyGood','good'],['scrap','historyScrap',''],
   ['technician','historyResponsible','technician'],['recordedBy','recordingSubmittedBy',''],
   ['submittedAt','historySubmittedAt',''],['wip','unfinishedQuantity','unfinished'],['machine','machine',''],
 ];

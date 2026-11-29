@@ -52,7 +52,7 @@ function historyHarness(){
  function nodes(node=tree){if(!node||typeof node!=='object')return [];return[node,...[node.props?.children].flat(Infinity).flatMap(child=>child?nodes(child):[])];}
  async function settle(read,data,ok=true){read.resolve({ok,json:async()=>data});await new Promise(resolve=>setImmediate(resolve));draw();}
  return{draw,nodes,reads,settle,refresh:()=>draw({snapshot:{...props.snapshot,fetchedAt:props.snapshot.fetchedAt+'x'}}),
-  open:key=>{const aliases={date:'date',productionShift:'shift',recordingUnit:'unit',historyOrder:'request',product:'product',recordingTechnician:'technician',recordingGood:'good',leanDiscardedLegacy:'scrap',unfinishedQuantity:'unfinished',historyCorrections:'corrected'};
+  open:key=>{const aliases={date:'date',productionShift:'shift',recordingUnit:'unit',historyOrder:'order',product:'product',recordingTechnician:'technician',recordingGood:'good',leanDiscardedLegacy:'scrap',unfinishedQuantity:'unfinished',historyCorrections:'corrected'};
     nodes().find(n=>n.type==='button'&&n.props.className==='history-v2-filter').props.onClick({currentTarget:{getBoundingClientRect:()=>({left:300,right:400,bottom:150})}});draw();
     const chooser=nodes().find(n=>n.props?.label===en.historyColumn);nodes(chooser).find(n=>n.type==='select').props.onChange({target:{value:aliases[key]}});draw();},
   select:()=>{nodes().find(n=>n.type==='tr'&&n.props.tabIndex===0).props.onClick({target:{closest:()=>null},currentTarget:{},defaultPrevented:false});draw();},
@@ -135,7 +135,7 @@ test('multi-select uses bounded searchable pages, shows selections, and Clear al
  h.open('product');h.field(en.product).props.onChange({target:{selectedOptions:[{value:'p',textContent:'Pipe'}]}});h.draw();h.apply();await h.settle(h.reads.at(-1),result);
  h.open('product');h.field(en.search).props.onChange({target:{value:'pipe'}});h.draw();assert.ok(h.reads.at(-1).url.includes('search=pipe'));assert.ok(h.reads.at(-1).url.includes('values_page=1'));
  assert.ok(h.nodes().some(n=>n.type==='button'&&n.props.children?.includes?.('Pipe')));
- h.nodes().find(n=>n.type==='button'&&n.props.children===en.historyClear).props.onClick();h.draw();const query=new URL(h.reads.at(-1).url,'http://localhost').searchParams;assert.ok(!query.has('product')&&!query.has('request'));
+ h.nodes().find(n=>n.type==='button'&&n.props.children===en.historyClear).props.onClick();h.draw();const query=new URL(h.reads.at(-1).url,'http://localhost').searchParams;assert.ok(!query.has('product')&&!query.has('order'));
  }finally{h.close();}
 });
 

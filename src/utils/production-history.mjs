@@ -1,5 +1,6 @@
 import {exactJsonNumbers} from './exact-json.mjs';
-const keys = ['request','product','unit','technician','shift','from','to','scrap','minimum_scrap','corrected','measurement_unit','scrap_metric','scrap_scope', ...['good','scrap','unfinished'].flatMap(k=>[`${k}_op`,`${k}_min`,`${k}_max`])];
+import {decimalCompare,decimalMultiply,decimalSubtract} from './quality-quantities.mjs';
+const keys = ['order','request','product','unit','technician','shift','from','to','scrap','minimum_scrap','corrected','measurement_unit','scrap_metric','scrap_scope', ...['good','scrap','unfinished'].flatMap(k=>[`${k}_op`,`${k}_min`,`${k}_max`])];
 export function historyQuery(factory, filters, sort = 'date', direction = 'desc', page = 1) {
   const query = new URLSearchParams({factory, sort, direction, page:String(page)});
   for (const key of keys) if (filters[key]) query.set(key,String(filters[key]));
@@ -14,6 +15,8 @@ export function parseHistoryQuery(query) {
   if (filters.from && filters.to && filters.from>filters.to) throw Error('invalid_input');
   if (filters.minimum_scrap && (!Number.isFinite(Number(filters.minimum_scrap)) || Number(filters.minimum_scrap)<0)) throw Error('invalid_input');
   for(const key of ['request','product','unit','technician','shift','corrected']) if(filters[key] && (filters[key].length>3000 || filters[key].split(',').length>30)) throw Error('invalid_input');
+  if (filters.order && (filters.request || filters.order.split(',').length>30 ||
+    !filters.order.split(',').every(id=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)))) throw Error('invalid_input');
   if(filters.measurement_unit && !['meter','piece','kg'].includes(filters.measurement_unit)) throw Error('invalid_input');
   if(filters.scrap_metric && !['quantity','percentage'].includes(filters.scrap_metric)) throw Error('invalid_input');
   if(filters.scrap_scope && !['row','shift'].includes(filters.scrap_scope)) throw Error('invalid_input');
@@ -31,6 +34,50 @@ export function scrapPercentage(good,scrap,unfinished=0) {
 export function selectedHistoryValues(previous, visible, selected) {
   const onPage=new Set(visible);
   return [...new Set([...previous.filter(value=>!onPage.has(value)),...selected])];
+}
+
+export function historyOrderSearch(search) {
+  const value=search.trim().toLowerCase();
+  return /^[a-z0-9-]{0,120}$/.test(value) ? value : null;
+}
+
+export function compareHistoryOrderMatches(search, left, right) {
+  const rank = code => {
+    const value=code.toLowerCase();
+    return value===search ? 0 : value.startsWith(search) ? 1 : 2;
+  };
+  return rank(left.code)-rank(right.code)
+    || (left.code===right.code ? 0 : left.code>right.code ? -1 : 1)
+    || left.id.localeCompare(right.id);
+}
+
+// The legacy reader groups shift scrap before paginating. When the selected
+// orders share a request, the group must be calculated on selected rows only.
+export function scopeHistoryRows(rows, orderIds, shiftFilter) {
+  const selected=rows.filter(row=>orderIds.has(String(row.order_id || row.item_id)));
+  if (!shiftFilter) return selected;
+  const groups=new Map();
+  const key=row=>JSON.stringify([row.shift_id ?? null,row.unit]);
+  const add=(a,b)=>decimalSubtract(a,decimalMultiply(String(b ?? 0),'-1'));
+  for (const row of selected) {
+    const id=key(row);
+    const group=groups.get(id) || {scrap:'0',output:'0'};
+    group.scrap=add(group.scrap,row.effective_scrap);
+    group.output=add(add(add(group.output,row.effective_good),row.effective_scrap),row.effective_unfinished);
+    groups.set(id,group);
+  }
+  return selected.filter(row=>{
+    const {scrap,output}=groups.get(key(row));
+    if (decimalCompare(output,'0')!==1) return false;
+    const amount=decimalMultiply(scrap,'100');
+    const minimum=decimalCompare(amount,decimalMultiply(output,shiftFilter.scrap_min));
+    if (minimum===null) return false;
+    if (shiftFilter.scrap_op==='eq') return minimum===0;
+    if (shiftFilter.scrap_op==='gte') return minimum>=0;
+    if (shiftFilter.scrap_op==='lte') return minimum<=0;
+    const maximum=decimalCompare(amount,decimalMultiply(output,shiftFilter.scrap_max));
+    return minimum>=0 && maximum!==null && maximum<=0;
+  });
 }
 
 // Preserve authoritative numeric text before the installed client parses legacy History and its KG supplement.

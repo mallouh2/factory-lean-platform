@@ -1,8 +1,8 @@
 # Smart Planning APS roadmap and acceptance criteria
 
-**25 November 2026 · Groups 1–7 closed and owner-approved · APS 1 awaits separate authorization**
+**29 November 2026 · Groups 1–7 and APS 1A–1B closed and owner-approved**
 
-The [Phase 0 specification](smart-planning-aps-phase-0.md) records the owner’s requirements. The [compatibility audit](smart-planning-aps-architecture.md) maps each area to current code, evidence, risks and the decisions below. Groups 6 and 7 have met the APS roadmap’s completion and acceptance prerequisite. APS 1 is ready to begin under the existing roadmap once separately authorized.
+The [Phase 0 specification](smart-planning-aps-phase-0.md) records the owner’s requirements. The [compatibility audit](smart-planning-aps-architecture.md) maps each area to implementation evidence, risks and owner decisions. [Phase 1A](aps-phase-1a-combined-order-foundation.md) and [Phase 1B](aps-phase-1b-combined-production.md) are complete. Next is specialized scientific research and technical design for **Phase 1C — Changeover Standards**, within the existing sequence. Implementation requires separate authorization.
 
 ## Existing roadmap dependencies
 
@@ -18,6 +18,10 @@ The approved F37 visual identity is shared by the Lean report and Factory Floor 
 
 ## Implementation sequence and gates
 
+Use the [Operations Research and Industrial Engineering methodology](operations-research-methodology.md) to build the model record and evidence for each authorized capability. The [phase mapping](operations-research-methodology.md#roadmap-application) covers Phase 1C setup standards, Phase 1D startup and restart standards, APS 2 scheduling, inventory optimization, Lean comparison, and future bottleneck detection. These evidence expectations operate within the existing phase gates and approved Phase 0 rules.
+
+Apply the mandatory [Visual First, Text Minimal — Simple by Default, Detailed on Demand policy](design/FACTORY_LEAN_DESIGN_SYSTEM.md#mandatory-visual-first-design-policy) and its acceptance checklist to every new or modified interface in the remaining APS phases. Keep warnings, decision evidence, quantities, and units available at the appropriate point in the workflow.
+
 | Phase | Bounded scope | Entry and acceptance |
 |---|---|---|
 | APS 0 | Business rules, existing contracts, possible architecture, low-fidelity experience, evidence and owner decisions. | Ready for review. Resolve the applicable open business questions before approving a phase. The underlying code and data stay as observed. |
@@ -30,12 +34,20 @@ The approved F37 visual identity is shared by the Lean report and Factory Floor 
 
 This sequence needs no automatic reordering. A dependency from a later phase can be investigated early through documentation, contracts and read-only evidence. Implementation stays behind its owner-approved gate.
 
+Phase 1B preserves the existing manual Min/Max replenishment suggestion and Warehouse confirmation. Under the future APS 3 policy, maximum stock is a ceiling. Replenishment recommendations require their own evidence and justification.
+
+The [master product roadmap](product-roadmap.md) and [Strategic Feature Register](strategic-feature-register.md) record future dependencies on APS setup standards, scheduling baselines, material projections, repair-driven replanning and Lean comparison. These associations remain provisional. Record data confidence and model evidence in the [Mathematical Model Register](mathematical-model-register.md) as individual models are authorized.
+
 ## Future objective: Production Bottleneck Detection and Throughput Improvement
 
 Owner-approved product goal, 24 November 2026. Phase assignment and implementation require separate approval. The existing Group 6, Group 7 and APS gates still apply.
 
 - **Lean continuous improvement.** Use operating evidence such as actual output, run time, queues or WIP, blocking and starvation, changeovers, downtime and scrap where available. Consider product mix, demand and comparable operating conditions before attributing a throughput constraint to a machine, line or stage. Show the evidence, gaps and uncertainty when several constraints are plausible. Carry supported findings through the existing root-cause, corrective-action and effectiveness workflow. Estimate practical gains in good output per unit of time for the affected flow, with assumptions visible. Verify gains against comparable before-and-after operating evidence and check whether the constraint moved elsewhere. Keep estimated gains distinct from measured results.
 - **Smart Planning capacity assumptions.** Keep configured rates and theoretical capacity separate from observed feasible throughput by product, line and operating conditions. Evidence-backed estimates may inform future APS proposals as explicit assumptions with their source and uncertainty visible. Weak evidence leaves capacity uncertain. Any future change to an approved capacity standard follows the existing approval rules. An observed constraint alone cannot change an approved plan or turn an estimate into committed capacity.
+
+## Visual UX Audit & Simplification
+
+After completing the current planned development phases, review all existing Factory Lean pages against the Visual First and One Order — One Visible Reference policies. Use the [UX backlog review scope](../UX_POLISH_BACKLOG.md#visual-ux-audit--simplification) to identify practical improvements and rank them by usability and operational benefit. Existing phase gates remain in effect. Present the proposed redesigns for owner acceptance before implementation and preserve approved business rules, data integrity, permissions, accounting, and functionality.
 
 ## Group 7 consolidated checklist for owner approval
 

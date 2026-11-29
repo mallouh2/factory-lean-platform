@@ -2,6 +2,7 @@ import en from '@/locales/en.json';
 import ar from '@/locales/ar.json';
 import {warehouseRequestRows,warehouseRequestLabels,warehouseReturnCompleted,warehouseDeliveryCompleted} from '@/utils/warehouse-request-rows.mjs';
 import type {authenticatedClient} from './authorization';
+import {receivingOrderReferences} from './warehouse-receiving';
 type Client=Awaited<ReturnType<typeof authenticatedClient>>['db'];
 type Row=Record<string,any>;
 export const warehouseRequestPageSize=50;
@@ -23,7 +24,7 @@ export async function warehouseRequestsPage(db:Client,factory:string,filters:{pa
   const d=await rpc('manufactured_receiving_read',{factory,page});if(!Array.isArray(d?.rows)||typeof d.has_more!=='boolean'){
    if(d?.available===false&&Array.isArray(d.rows)&&!d.rows.length)return [];
    throw Error('tableExportChanged');
-  }rows.push(...d.rows);if(rows.length>10000)throw Error('tableExportExcelLimit');
+  }rows.push(...await receivingOrderReferences(db,factory,d.rows));if(rows.length>10000)throw Error('tableExportExcelLimit');
   if(!d.has_more){if(new Set(rows.map(r=>r.id)).size!==rows.length)throw Error('tableExportChanged');return rows;}
   if(!d.rows.length)throw Error('tableExportChanged');
  }throw Error('tableExportExcelLimit');}

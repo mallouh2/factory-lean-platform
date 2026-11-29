@@ -65,15 +65,15 @@ test('Production export forwards date, shift, unit, correction and numeric filte
   const rows = Array.from({ length: 123 }, (_, n) => production(n)), r = fixture({ rows });
   const filters = { from: '2026-10-01', to: '2026-10-11', product: id, request: id, shift: id + ',unknown', technician: id, unit: 'line:' + id, corrected: 'yes', measurement_unit: 'piece', good_op: 'gte', good_min: '5' };
   const s = await sheet(await r.post(body('production-history', { filters, sort: 'good', direction: 'asc' })));
-  assert.equal(s.getCell('B6').value, 123); assert.equal(s.getCell('C9').value, 'P-25'); assert.equal(s.getCell('J9').value, 7); assert.equal(s.getCell('N9').value, .75);
+  assert.equal(s.getCell('B6').value, 123); assert.equal(s.getCell('A9').value, 'PI-44'); assert.equal(s.getCell('B9').value, 'P-25'); assert.equal(s.getCell('I9').value, 7); assert.equal(s.getCell('M9').value, .75);
   const calls = r.calls.filter(c => c.name === 'production_history'); assert.deepEqual(calls.map(c => c.args.page), [1, 2, 3, 1, 2, 3]);
   for (const c of calls) { assert.deepEqual(c.args.filters, filters); assert.equal(c.args.sort_key, 'good'); assert.equal(c.args.sort_direction, 'asc'); }
   assert.deepEqual(r.grants, Array.from({ length: 2 }, () => ({ factory: id, module: 'orders', action: 'view' })));
 });
 test('Production corrections stay one row with original/current gross, discarded units, WIP and Scrap KG separate', async () => {
   const b = new ExcelJS.Workbook(); await b.xlsx.load(await tableWorkbook(report('production-history', [production(1)]))); const s = b.worksheets[0];
-  assert.equal(s.getCell('B6').value, 1); assert.equal(s.getCell('I9').value, 10); assert.equal(s.getCell('J9').value, 7); assert.equal(s.getCell('K9').value, 3); assert.equal(s.getCell('L9').value, 2);
-  assert.equal(s.getCell('N9').value, null); assert.equal(s.getCell('J8').value, en.tableExportCorrectedGross);
+  assert.equal(s.getCell('B6').value, 1); assert.equal(s.getCell('H9').value, 10); assert.equal(s.getCell('I9').value, 7); assert.equal(s.getCell('J9').value, 3); assert.equal(s.getCell('K9').value, 2);
+  assert.equal(s.getCell('M9').value, null); assert.equal(s.getCell('I8').value, en.tableExportCorrectedGross);
   assert.equal(s.getSheetValues().flat().includes('Accepted Good'), false);
 });
 test('Stock reuses typed AND/OR filters and sort for all matching rows, preserving reservations and WIP', async () => {
@@ -121,7 +121,7 @@ test('Every dataset preserves EN/AR labels, RTL, factory time, safe Print layout
     for (const privateValue of ['PRIVATE', 'PRIVATE-USER-ID', 'PRIVATE-SOURCE']) assert.equal(html.includes(privateValue), false);
     const b = new ExcelJS.Workbook(); await b.xlsx.load(await tableWorkbook(r)); assert.equal(b.worksheets[0].views[0].rightToLeft, true);
   }
-  assert.equal(operationalReport('production-history', 'ar', []).columns[9].label, ar.tableExportCorrectedGross);
+  assert.equal(operationalReport('production-history', 'ar', []).columns.find(column => column.key === 'effective_good').label, ar.tableExportCorrectedGross);
   const t = key => ar[key] || key;
   const metadata = operationalFilterText('production-history', { good_op: 'gte', good_min: '5', measurement_unit: 'piece', corrected: 'yes', scrap_scope: 'shift', scrap_metric: 'percentage' }, 'good', 'desc', t);
   assert.ok(metadata.includes(ar.historyOperator_gte)); assert.ok(metadata.includes(ar.piece)); assert.ok(metadata.includes(ar.historyPerShift)); assert.ok(metadata.includes(ar.historyCorrected));

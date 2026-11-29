@@ -1,3 +1,13 @@
+# 2026-11-28 — Strategic product positioning
+
+Factory Lean will progressively evolve into a Manufacturing Decision Support and Optimization System. The goal is to help factory teams understand current operations and losses, compare feasible responses and verify the measurable benefit of their decisions. This positioning is future-facing. Use delivered and validated evidence for present-tense product claims. [Master roadmap](product-roadmap.md) · [Owner-approved future capabilities](strategic-feature-register.md)
+
+# 2026-11-26 — Pareto analysis as a core product value
+
+**Focus improvement where it can make the biggest difference.** Factory Lean helps manufacturers identify the few causes responsible for the largest share of operational losses. Lean Analysis uses evidence such as effective production loss, lost output, and scrap alongside event frequency, so a rare, costly disruption can take priority over a frequent minor issue. Teams can investigate the cause, assign a corrective action, and compare its impact under similar operating conditions.
+
+The 80/20 principle guides the search. The factory's own data determines the share of loss and whether it is concentrated. This positioning describes the value of the connected Lean workflow, with no promised distribution, savings rate, or automatic diagnosis of a bottleneck. [Pareto methodology and evidence requirements](operations-research-methodology.md#pareto-analysis-for-continuous-improvement)
+
 # 2026-11-23 — plan and execution comparison (local)
 
 The owner accepted F37, a read-only Lean comparison of original or latest approved plans and recorded execution across production lines. The synchronized scale and order detail follow established scheduling and comparison patterns, with distinct handling for historical baselines, timestamp-only records and missing reasons. Live improvement effectiveness remains unverified. [MRPeasy schedule and order details](https://www.mrpeasy.com/resources/user-manual/production-planning/production-schedule/) · [Autodesk planned and actual Gantt dates](https://help.autodesk.com/cloudhelp/2022/ENU/Navisworks/files/GUID-91B08CFD-0B6B-4A2B-A853-BC8E173BA78C.htm)

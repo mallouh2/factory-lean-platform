@@ -1,6 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {defaultHistoryColumns,historyColumns,historyNumber,historyPreferenceKey,historyScrapRate,productionDates,visibleHistoryColumns} from '../src/utils/production-history-view.mjs';
+import {compareHistoryOrderMatches,historyOrderSearch,historyQuery,parseHistoryQuery,scopeHistoryRows} from '../src/utils/production-history.mjs';
+
+test('History accepts operational order IDs and preserves the visible PO search',()=>{
+ const order='8380bed8-0e86-4917-8079-72473abca957';
+ assert.equal(historyOrderSearch('  PO-0001207  '),'po-0001207');
+ assert.equal(historyOrderSearch('07'),'07');
+ assert.equal(historyOrderSearch('1207'),'1207');
+ assert.equal(historyOrderSearch('PO-%'),null);
+ assert.deepEqual(parseHistoryQuery(new URLSearchParams(historyQuery('factory',{order}))).filters,{order});
+ assert.throws(()=>parseHistoryQuery(new URLSearchParams({order,request:order})),/invalid_input/);
+ assert.throws(()=>parseHistoryQuery(new URLSearchParams({order:'PO-0001207'})),/invalid_input/);
+});
+
+test('order suggestions prioritize exact, prefix and substring matches with stable ties',()=>{
+ const matches=[{code:'PO-0001207',id:'b'},{code:'1207-A',id:'d'},{code:'1207',id:'e'},{code:'PO-0001207',id:'a'},{code:'PO-00012070',id:'c'}];
+ assert.deepEqual(matches.sort((left,right)=>compareHistoryOrderMatches('1207',left,right)).map(row=>row.id),['e','d','c','a','b']);
+});
+
+test('exact split selection keeps all recordings of the transferred order and scopes shift scrap',()=>{
+ const row=(id,order_id,line_id,effective_good,effective_scrap)=>
+   ({id,order_id,line_id,effective_good,effective_scrap,shift_id:'shift',unit:'meter'});
+ const source=row('earlier','selected','original-line','7','1');
+ const destination=row('later','selected','alternative-line','11','1');
+ const sibling=row('sibling','other-order-on-same-request','original-line','80','0');
+ const rows=[destination,sibling,source];
+ assert.deepEqual(scopeHistoryRows(rows,new Set(['selected'])),[destination,source]);
+ assert.deepEqual(scopeHistoryRows(rows,new Set(['selected']),{scrap_op:'eq',scrap_min:'10'}),[destination,source]);
+ assert.deepEqual(scopeHistoryRows(rows,new Set(['selected']),{scrap_op:'gte',scrap_min:'10.001'}),[]);
+});
 test('approved seven columns have fixed order and never include status or actions',()=>{
  assert.deepEqual(defaultHistoryColumns,['date','shift','line','order','product','good','scrap']);
  assert.ok(!historyColumns.some(([key])=>['actions','corrected','status'].includes(key)));

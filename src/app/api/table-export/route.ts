@@ -7,6 +7,7 @@ import type { TableReport } from '@/types/table-export';
 import { operationalPage, operationalReport, operationalFilterText, movementIdentity, type OperationalDataset } from '@/services/table-export-operational';
 import {historyFetch} from '@/utils/production-history.mjs';
 import {warehouseRequestExportRows} from '@/services/table-export-warehouse';
+import {readQualityOrderMatches} from '@/services/quality-read';
 
 export const runtime = 'nodejs';
 export async function POST(request: NextRequest) {
@@ -22,7 +23,12 @@ export async function POST(request: NextRequest) {
     const operational = !('mode' in config);
     const identity = dataset === 'warehouse-movements' ? await movementIdentity(context.db, factory, filters, signal) : undefined;
     let requestRows:ReturnType<typeof warehouseRequestExportRows>|undefined;
+    let qualityOrderRows:Awaited<ReturnType<typeof readQualityOrderMatches>>;
     const rows = await collectTableRows(async (page: number) => {
+      if (dataset==='quality-production' && String(filters.order ?? '').trim()) {
+        if (page===1) qualityOrderRows=await readQualityOrderMatches(context.db,factory,{mode:'board',...filters},signal);
+        return {rows:qualityOrderRows.slice((page-1)*50,page*50),total:qualityOrderRows.length};
+      }
       if(dataset==='warehouse-requests'){if(page===1)requestRows=warehouseRequestExportRows(context.db,factory,filters,language);const rows=await requestRows!;return{rows:rows.slice((page-1)*50,page*50),total:rows.length};}
       if (operational) return operationalPage(context.db, factory, dataset as OperationalDataset, filters, sort, direction, page);
       if (!('mode' in config)) throw { code: '22023' };
@@ -32,7 +38,15 @@ export async function POST(request: NextRequest) {
     }, tableExportLimits[format], signal, 'pageSize' in config ? config.pageSize : 50, 'identity' in config ? config.identity : 'id');
     const mapped = operational ? operationalReport(dataset as OperationalDataset, language, rows, identity) : qualityReport(dataset, language, rows);
     let filterText = mapped.t('all');
-    if (operational) filterText = operationalFilterText(dataset as OperationalDataset, filters, sort, direction, mapped.t, identity, language);
+    if (operational) {
+      let displayFilters=filters;
+      if (dataset==='production-history' && filters.order) {
+        const orders=await context.db.from('production_orders').select('id,code').eq('factory_id',factory).in('id',String(filters.order).split(','));
+        if (orders.error) throw orders.error;
+        displayFilters={...filters,order:orders.data?.map(row=>row.code).join(', ') || '—'};
+      }
+      filterText=operationalFilterText(dataset as OperationalDataset,displayFilters,sort,direction,mapped.t,identity,language);
+    }
     else if (dataset === 'quality-production') {
       const options = await context.db.rpc('quality_read', { factory, query: { mode: 'filters' } });
       if (options.error) throw options.error;
@@ -42,7 +56,7 @@ export async function POST(request: NextRequest) {
         const row = options.data?.[lists[key]]?.find((r: Record<string, unknown>) => r.id === value);
         return `${mapped.t(labels[key])}: ${row ? language === 'ar' ? row.name_ar || row.name : row.name : value}`;
       }).join(' · ') || filterText;
-    } else filterText = `${mapped.t('productionOrder')}: ${String(rows[0]?.request_code || '—')} · ${mapped.t('tableExportItem')}: ${String(rows[0]?.item_code || '—')}`;
+    } else filterText = `${mapped.t('productionOrder')}: ${String(rows[0]?.item_code || '—')}`;
     const report: TableReport = { ...mapped, factory: meta.data.name, timezone: meta.data.timezone || 'UTC', language,
       filters: filterText, timestamp: new Date().toISOString() };
     const result = format === 'excel' ? new Uint8Array(await tableWorkbook(report)) : tablePrintHtml(report);
@@ -56,7 +70,7 @@ export async function POST(request: NextRequest) {
     } });
   } catch (error) {
     if (error instanceof Error && error.message === 'invalid_origin') return historyError({ code: '42501' });
-    if (error instanceof Error && /^tableExport(PrintLimit|ExcelLimit|Changed|Precision|Cancelled)$/.test(error.message))
+    if (error instanceof Error && /^(historyOrderScopeLimit|tableExport(PrintLimit|ExcelLimit|Changed|Precision|Cancelled))$/.test(error.message))
       return NextResponse.json({ error: error.message }, { status: 409, headers: { 'Cache-Control': 'private, no-store' } });
     if (error instanceof SyntaxError) return historyError({ code: '22023' });
     return historyError(error);

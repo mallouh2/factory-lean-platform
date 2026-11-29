@@ -21,19 +21,21 @@ const body = overrides => ({ factory: id, dataset: 'quality-production', format:
 function fixture({ expired = false, denied = false, rows = [source(1)], rpcError = null, wrongMeta = false, revoke = false, badOrigin = false } = {}) {
   const calls = [], grants = [];
   const db = { from(name) { assert.equal(name, 'factories'); return { select(fields) { assert.equal(fields, 'id,name,timezone'); return { eq(key, value) { assert.equal(key, 'id'); calls.push({ meta: value }); return { single: async () => ({ data: { id: wrongMeta ? 'other' : value, name: 'Demo Factory', timezone: 'Asia/Riyadh' }, error: null }) }; } }; } }; },
-    async rpc(name, args) { calls.push({ name, args }); if (rpcError) return { data: null, error: rpcError }; if (args.query.mode === 'filters') return { data: { lines: [{ id, name: 'Extrusion 1', name_ar: 'خط البثق ١' }], shifts: [{ id, name: 'Night' }], products: [] }, error: null };
-      return { data: { rows: rows.slice((args.query.page - 1) * 50, args.query.page * 50), total: rows.length }, error: null }; } };
+    rpc(name, args) { calls.push({ name, args }); const response = rpcError ? { data: null, error: rpcError }
+      : args.query.mode === 'filters' ? { data: { lines: [{ id, name: 'Extrusion 1', name_ar: 'خط البثق ١' }], shifts: [{ id, name: 'Night' }], products: [] }, error: null }
+      : { data: { rows: rows.slice((args.query.page - 1) * 50, args.query.page * 50), total: rows.length }, error: null };
+      return Object.assign(Promise.resolve(response), {abortSignal: () => Promise.resolve(response)}); } };
   const route = load(routeCode, { 'fixture:auth': { verifyOrigin() { if (badOrigin) throw Error('invalid_origin'); }, async authenticatedClient() { if (expired) throw Error('unauthorized'); return { db, user: { id } }; }, async authorize(factory, module, action) { grants.push({ factory, module, action }); if (denied || (revoke && grants.length > 1)) throw Error('permission_denied'); } } });
   return { ...route, calls, grants, post: b => route.POST(new NextRequest('http://localhost/api/table-export', { method: 'POST', body: JSON.stringify(b), headers: { 'Content-Type': 'application/json' } })) };
 }
 test('Excel opens with metadata, frozen headers, useful widths and true numeric quantities', async () => {
   const sheet = await workbook(report()); assert.equal(sheet.getCell('A1').value, 'Factory'); assert.equal(sheet.getCell('B1').value, 'Demo Factory');
-  assert.equal(sheet.getCell('B6').value, 1); assert.equal(sheet.getCell('H8').value, 'Gross Good (original)');
-  assert.equal(sheet.getCell('J9').value, 8.125); assert.equal(sheet.getCell('J9').type, ExcelJS.ValueType.Number);
-  assert.equal(sheet.getCell('M9').value.includes('04:00'), true); assert.equal(sheet.views[0].ySplit, 8); assert.ok(sheet.getColumn(1).width >= 20);
+  assert.equal(sheet.getCell('B6').value, 1); assert.equal(sheet.getCell('G8').value, 'Gross Good (original)');
+  assert.equal(sheet.getCell('I9').value, 8.125); assert.equal(sheet.getCell('I9').type, ExcelJS.ValueType.Number);
+  assert.equal(sheet.getCell('L9').value.includes('04:00'), true); assert.equal(sheet.views[0].ySplit, 8); assert.ok(sheet.getColumn(1).width >= 20);
 });
 test('Arabic workbook uses localized labels, real Arabic names and RTL', async () => {
-  const s = await workbook(report(undefined, undefined, 'ar')); assert.equal(s.views[0].rightToLeft, true); assert.equal(s.getCell('C9').value, 'خط البثق ١'); assert.equal(s.getCell('H8').value, ar.tableExportGross);
+  const s = await workbook(report(undefined, undefined, 'ar')); assert.equal(s.views[0].rightToLeft, true); assert.equal(s.getCell('B9').value, 'خط البثق ١'); assert.equal(s.getCell('G8').value, ar.tableExportGross);
 });
 test('Filtered result collection includes all 123 rows beyond the visible page and verifies both reads', async () => {
   const rows = Array.from({ length: 123 }, (_, i) => source(i)), calls = [];
@@ -69,7 +71,8 @@ test('Sensitive and UI-only fields never enter the server-owned columns', async 
 test('Untrusted formulas are literal Excel strings and print content is escaped', async () => {
   for (const value of ['=HYPERLINK("https://evil.example","run")', '+SUM(A1)', '-1+2', '@SUM(A1)', '\t=cmd', '<img src=x onerror=alert(1)>', 'Bearer private-token']) {
     const r = report([{ ...source(1), product_name: value }]), s = await workbook(r);
-    assert.equal(s.getCell('G9').type, ExcelJS.ValueType.String); assert.equal(s.getCell('G9').formula, undefined);
+    assert.equal(s.getCell('F9').value, value.startsWith('Bearer ') ? '[redacted]' : value);
+    assert.equal(s.getCell('F9').type, ExcelJS.ValueType.String); assert.equal(s.getCell('F9').formula, undefined);
     const html = tablePrintHtml(r); assert.equal(html.includes('<img'), false); assert.equal(html.includes('private-token'), false);
   }
 });
@@ -77,11 +80,11 @@ test('Quality rejection exports preserve Scrap KG separately from Meter/Piece re
   const rows = [{ ...source(1), quantity: '3.5', actual_scrap_kg: '.75', disposition: 'SCRAP', reason: 'Defect', notification: { status: 'OPEN' } },
     { ...source(2), unit: 'piece', quantity: '4', actual_scrap_kg: null, disposition: 'REWORK', reason: 'Rework', reversal: { reason: 'Mistake' } }];
   const r = report(rows, 'quality-history'), s = await workbook(r);
-  assert.equal(s.getCell('I8').value, en.qualityActualKg); assert.equal(s.getCell('I9').value, .75); assert.equal(s.getCell('J9').value, null);
-  assert.equal(s.getCell('I10').value, null); assert.equal(s.getCell('J10').value, 4); assert.equal(s.getCell('N10').value, en.qualityReversed);
+  assert.equal(s.getCell('H8').value, en.qualityActualKg); assert.equal(s.getCell('H9').value, .75); assert.equal(s.getCell('I9').value, null);
+  assert.equal(s.getCell('H10').value, null); assert.equal(s.getCell('I10').value, 4); assert.equal(s.getCell('M10').value, en.qualityReversed);
 });
 test('Null quantities remain blank rather than becoming zero, and unsafe precision fails', async () => {
-  const s = await workbook(report([{ ...source(1), accepted: null, shift_name: null }])); assert.equal(s.getCell('K9').value, null); assert.equal(s.getCell('D9').value, null);
+  const s = await workbook(report([{ ...source(1), accepted: null, shift_name: null }])); assert.equal(s.getCell('J9').value, null); assert.equal(s.getCell('C9').value, null);
   assert.throws(() => reportValue('1234567890123456.1', { type: 'number' }, report()), /tableExportPrecision/);
   assert.equal(reportValue('0.00000001', { type: 'number' }, report()), .00000001);
   assert.throws(() => reportValue('NaN', { type: 'number' }, report()), /tableExportPrecision/);
@@ -104,7 +107,7 @@ test('Cross-factory metadata and protected reader denial do not disclose tenant 
   for (const options of [{ wrongMeta: true }, { rpcError: { code: '42501', message: 'secret SQL' } }]) { const r = fixture(options), res = await r.post(body()); assert.equal(res.status, 403); assert.deepEqual(await res.json(), { error: 'permissionError' }); }
 });
 test('Production route forwards all filters on every page and rechecks view permission without factory:export', async () => {
-  const r = fixture({ rows: Array.from({ length: 51 }, (_, i) => source(i)) }); const filters = { date: '2026-10-09', shift: id, line: id, product: id, order: 'PR-%' };
+  const r = fixture({ rows: [...Array.from({ length: 51 }, (_, i) => source(i)), {...source(51),item_code:'PI-0045',request_code:'PI-0044'}] }); const filters = { date: '2026-10-09', shift: id, line: id, product: id, order: 'PI-0044' };
   const res = await r.post(body({ filters })); assert.equal(res.status, 200); assert.equal(res.headers.get('X-Export-Row-Count'), '51'); assert.match(res.headers.get('Cache-Control'), /no-store/);
   assert.deepEqual(r.grants, [{ factory: id, module: 'quality', action: 'view' }, { factory: id, module: 'quality', action: 'view' }]);
   for (const call of r.calls.filter(c => c.args?.query.mode === 'board')) { assert.equal(call.args.factory, id); assert.deepEqual(call.args.query, { mode: 'board', ...filters, page: call.args.query.page }); }
@@ -114,7 +117,7 @@ test('History route independently requires history view and print exposes only s
   const r = fixture(), res = await r.post(body({ dataset: 'quality-history', filters: { entry: id }, format: 'print' })); assert.equal(res.status, 200);
   assert.equal(r.grants.every(g => g.module === 'quality_history'), true);
   assert.equal(r.calls.filter(c => c.name).every(c => c.args.query.mode === 'history' && c.args.query.entry === id), true);
-  assert.match(await res.text(), /PR-0044/);
+  const html = await res.text(); assert.match(html, /PI-0044/); assert.doesNotMatch(html, /PR-0044/);
 });
 test('Delivery is denied if authority is revoked while preparing the report', async () => {
   const r = fixture({ revoke: true }); const res = await r.post(body()); assert.equal(res.status, 403);

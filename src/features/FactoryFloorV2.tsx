@@ -162,15 +162,17 @@ export default function FactoryFloorV2(
         <strong>{label}</strong>
         <span>{t(executionStatus(item))}</span>
       </div>
-      <div className="ff2-job-identity"><bdi className="ff2-job-order">{String(item.code || request?.code || "")}</bdi>
+      <div className="ff2-job-identity"><bdi className="ff2-job-order">{String(item.code || t('notAvailable'))}</bdi>
         <div className="ff2-queue-product" dir="auto"><ProductIdentity productId={item.product_id} productItemId={item.id}>{product ? localName(product, lang) : t("notAvailable")}</ProductIdentity></div></div>
-      <DeliveryContext rows={fulfillment.data?.rows || []} item={item.id} t={t} lang={lang} zone={zone} />
+      {request?.request_type === 'APS_COMBINED'
+        ? <span className="delivery-context">{t('apsCombined')}</span>
+        : <DeliveryContext rows={fulfillment.data?.rows || []} item={item.id} t={t} lang={lang} zone={zone} />}
       <dl className="recording-figures">
         {(["required", "good", "remaining"] as const).map(key => <div key={key}><dt>{t(key === "required" ? "recordingRequired" : key === "good" ? "recordingGoodSoFar" : "recordingRemaining")}</dt><dd>{productionProgress(item)[key].toLocaleString(lang)} {unit}</dd></div>)}
         {productionProgress(item).overproduction > 0 && <div><dt>{t("recordingOverproduction")}</dt><dd>{productionProgress(item).overproduction.toLocaleString(lang)} {unit}</dd></div>}
       </dl>
       {delay&&<ProductionDelayNotice props={props} row={delay} onSaved={delays.reload}/>}
-      <details className="ff2-queue-timing"><summary>{t("ffProductionTiming")}</summary><p>{t("productionParentRequest")}: <bdi>{String(request?.code || "")}</bdi></p><dl className="ff2-queue-times">
+      <details className="ff2-queue-timing"><summary>{t("ffProductionTiming")}</summary><dl className="ff2-queue-times">
         <div><dt>{t("executionPlannedStart")}</dt><dd>{formatTime(item.start_time, lang, zone)}</dd></div>
         <div><dt>{t("executionPlannedFinish")}</dt><dd>{formatTime(item.expected_finish, lang, zone)}</dd></div>
         {item.actual_start && <div><dt>{t("executionActualStart")}</dt><dd>{formatTime(item.execution_started_at||item.actual_start, lang, zone)}</dd></div>}
@@ -360,7 +362,7 @@ export default function FactoryFloorV2(
           {compactFlow !== flowKey && <span className="sr-only"> · {t(flowKey)}</span>}
         </span> : <span className="sr-only">{t("flowSummary")}: {t(flowKey)}</span>}
         {!c.line_id && !assignment && job && <span className="ff2-node-production"><strong dir="auto"><ProductIdentity productId={job.product_id} productItemId={job.id}>{product ? localName(product, lang) : String(job.code || "")}</ProductIdentity></strong>
-          <bdi>{String(job.code || requests.find(request => request.id === job.request_id)?.code || "")}</bdi><small>{t("productionParentRequest")}: <bdi>{String(requests.find(request => request.id === job.request_id)?.code || "")}</bdi></small>
+          <bdi dir="ltr">{String(job.code || "")}</bdi>
           <span>{t("recordingRemaining")}: {productionProgress(job).remaining.toLocaleString(lang)} {t(job.unit === "meter" ? "meterShort" : job.unit === "piece" ? "pieceShort" : job.unit === "kg" ? "kg" : "legacyUnit")}</span></span>}
         {state === "stopped" && stop && <span className={`ff2-node-stop${stop.stop_nature === "planned" ? " ff2-stop-planned" : ""}`}>
           <strong dir="auto">{stop.stop_nature === "planned" ? t(`lossActivity_${stop.planned_activity}`)

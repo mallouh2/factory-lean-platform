@@ -20,6 +20,7 @@ import DeliveryContext from '@/components/DeliveryContext';
 import SalesPlanningGuidance from '@/components/SalesPlanningGuidance';
 import RequestOrigin from '@/components/RequestOrigin';
 import { useFulfillment, type ProductionDemand } from './useFulfillment';
+import CombinedProductionPlanning, { CombinedDemandDetails, CombinedOrderCaption } from './CombinedProductionPlanning';
 import { productColor } from '@/utils/product-colors.mjs';
 import { MaintenancePlanningDrawer } from './MaintenancePlanning';
 import type { MaintenanceRequest } from './maintenance-types';
@@ -735,7 +736,7 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
         lastHoverRef.current = null;
         setDraggingId(String(order.id)); setError(""); }}
       onDragEnd={() => finishDrag(String(order.id))}
-      aria-label={`${localName(productOf(order), lang)} · ${amountOf(order)} · ${t(planningBoardStatus(order))} · ${String(requestOf(order)?.name || requestOf(order)?.code || "")}`}>
+      aria-label={`${localName(productOf(order), lang)} · ${amountOf(order)} · ${t(planningBoardStatus(order))} · ${String(order.code || '')}`}>
       <strong dir="auto"><ProductIdentity productId={order.product_id} productItemId={order.id}>
         {localName(productOf(order), lang)}</ProductIdentity></strong>
       <span>{amountOf(order)}</span>
@@ -743,7 +744,7 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
         <span className="planning-lock-mark" aria-label={t("planningLocked")}>🔒 </span>}
         {t(planningBoardStatus(order))}</small>
       {['delayed', 'risk'].includes(visualState(order)) && <small className="planning-attention-label" data-state={visualState(order)}>! {t(visualState(order) === 'delayed' ? 'delayed' : 'planningAtRisk')}</small>}
-      {mobile && <small className="planning-product-state"><bdi dir="ltr">{String(requestOf(order)?.code || order.code || '')}</bdi></small>}
+      {mobile && <small className="planning-product-state"><bdi dir="ltr">{String(order.code || '')}</bdi></small>}
       {requestOf(order)?.request_type === 'INTERNAL_PRODUCTION' && <RequestOrigin request={requestOf(order)} t={t} lang={lang} zone={zone} />}
       {Boolean(order.line_id && order.start_time) && <span className="planning-product-schedule">
         <bdi dir="auto">{localName(lines.find(line => line.id === order.line_id), lang)}</bdi>
@@ -751,7 +752,8 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
         {order.expected_finish && <span>{t('executionPlannedFinish')}: {formatTime(order.expected_finish, lang, zone)}</span>}
       </span>}
       {order.status === 'active' && <span className="planning-product-schedule">{t('recordingGoodSoFar')}: {productionProgress(order).good.toLocaleString(lang)} {unitOf(order)}</span>}
-      {requestOf(order)?.request_type !== 'INTERNAL_PRODUCTION' && <DeliveryContext rows={fulfillment.data?.rows || []} item={order.id} t={t} lang={lang} zone={zone} />}
+      {requestOf(order)?.request_type === 'APS_COMBINED' ? <CombinedOrderCaption snapshot={s} t={t} lang={lang} can={can} item={String(order.id)}/> :
+        requestOf(order)?.request_type !== 'INTERNAL_PRODUCTION' && <DeliveryContext rows={fulfillment.data?.rows || []} item={order.id} t={t} lang={lang} zone={zone} />}
       {blockedReason && <small className="planning-drag-reason">{t(blockedReason)}</small>}
     </button>{section === "waiting" && canDrag &&
       <button type="button" className="planning-find-slot" disabled={busy || Boolean(savingDropId)}
@@ -805,7 +807,10 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
               beginDrag(event,order);event.dataTransfer.setData('text/plain',String(order.id));event.dataTransfer.effectAllowed='move';
               draggingRef.current=String(order.id);lastHoverRef.current=null;setDraggingId(String(order.id));setError('');}}
             onDragEnd={()=>finishDrag(String(order.id))}><bdi dir="ltr">{String(order.code||requestOf(order)?.code)}</bdi></button></td>
-          <td data-label={t(waiting?'mpWorkSubject':'product')}><DeliveryContext rows={fulfillment.data?.rows||[]} item={order.id} t={t} lang={lang} zone={zone}/><ProductIdentity productId={order.product_id} productItemId={order.id}>{localName(productOf(order),lang)}</ProductIdentity></td>
+          <td data-label={t(waiting?'mpWorkSubject':'product')}>{requestOf(order)?.request_type !== 'APS_COMBINED' &&
+            <DeliveryContext rows={fulfillment.data?.rows||[]} item={order.id} t={t} lang={lang} zone={zone}/>}
+            <ProductIdentity productId={order.product_id} productItemId={order.id}>{localName(productOf(order),lang)}</ProductIdentity>
+            {requestOf(order)?.request_type === 'APS_COMBINED' && <CombinedOrderCaption snapshot={s} t={t} lang={lang} can={can} item={String(order.id)}/>}</td>
           <td data-label={t(waiting?'mpQuantityDuration':'quantity')}>{amountOf(order)}</td><td data-label={t('planningWorkType')}>
             {waiting ? <>{t('production')}<small>{t(planningWorkKind(order,requestOf(order),recovery).type)}</small></> : t(planningWorkKind(order,requestOf(order),recovery).type)}
           </td>
@@ -842,8 +847,15 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
 
   const tipOrder=barTip?orders.find(o=>String(o.id)===barTip.id):null;
   return <section className="planning-page planning-v3 ops-workbench" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-    {barTip&&tipOrder&&!draggingId&&typeof document!=='undefined'&&createPortal(<div id="planning-bar-tooltip" role="tooltip" className="planning-bar-tooltip" dir={lang==='ar'?'rtl':'ltr'} style={{left:barTip.left,top:barTip.top,width:barTip.width,maxHeight:`calc(100dvh - ${barTip.top}px - 8px)`}}><strong><bdi>{String(tipOrder.code)}</bdi></strong><DeliveryContext rows={fulfillment.data?.rows||[]} item={tipOrder.id} t={t} lang={lang} zone={zone}/><p>{localName(productOf(tipOrder),lang)} · {amountOf(tipOrder)}</p><p>{localName(lines.find(l=>l.id===tipOrder.line_id),lang)}</p><dl>{[[t('executionPlannedStart'),formatTime(tipOrder.start_time,lang,zone)],[t('executionPlannedFinish'),formatTime(tipOrder.expected_finish,lang,zone)],[t('planningTotalWorking'),Number.isFinite(Date.parse(String(tipOrder.expected_finish)))?formatDuration(Math.ceil((Date.parse(String(tipOrder.expected_finish))-Date.parse(String(tipOrder.start_time)))/60000),lang):t('planningUnknownFinish')],[t('status'),t(planningBoardStatus(tipOrder))]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></div>,document.body)}
+    {barTip&&tipOrder&&!draggingId&&typeof document!=='undefined'&&(requestOf(tipOrder)?.request_type === 'APS_COMBINED' ?
+      createPortal(<div id="planning-bar-tooltip" role="tooltip" className="planning-bar-tooltip aps-compact-tooltip" dir={lang==='ar'?'rtl':'ltr'} style={{left:barTip.left,top:barTip.top,width:barTip.width}}>
+        <strong><bdi>{String(tipOrder.code)}</bdi></strong><p>{localName(productOf(tipOrder),lang)} · {amountOf(tipOrder)}</p>
+        <p><bdi>{formatTime(tipOrder.start_time,lang,zone)} – {formatTime(tipOrder.expected_finish,lang,zone)}</bdi></p>
+        <p>{t(planningBoardStatus(tipOrder))} · <CombinedOrderCaption snapshot={s} t={t} lang={lang} can={can} item={String(tipOrder.id)} tooltip/></p>
+      </div>,document.body) :
+      createPortal(<div id="planning-bar-tooltip" role="tooltip" className="planning-bar-tooltip" dir={lang==='ar'?'rtl':'ltr'} style={{left:barTip.left,top:barTip.top,width:barTip.width,maxHeight:`calc(100dvh - ${barTip.top}px - 8px)`}}><strong><bdi>{String(tipOrder.code)}</bdi></strong><DeliveryContext rows={fulfillment.data?.rows||[]} item={tipOrder.id} t={t} lang={lang} zone={zone}/><p>{localName(productOf(tipOrder),lang)} · {amountOf(tipOrder)}</p><p>{localName(lines.find(l=>l.id===tipOrder.line_id),lang)}</p><dl>{[[t('executionPlannedStart'),formatTime(tipOrder.start_time,lang,zone)],[t('executionPlannedFinish'),formatTime(tipOrder.expected_finish,lang,zone)],[t('planningTotalWorking'),Number.isFinite(Date.parse(String(tipOrder.expected_finish)))?formatDuration(Math.ceil((Date.parse(String(tipOrder.expected_finish))-Date.parse(String(tipOrder.start_time)))/60000),lang):t('planningUnknownFinish')],[t('status'),t(planningBoardStatus(tipOrder))]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></div>,document.body))}
     <p className="ops-page-subtitle">{t('planningOperationalSubtitle')}</p>
+    <CombinedProductionPlanning snapshot={s} t={t} lang={lang} can={can} command={command}/>
     <div className="planning-filters">
       <label>{t("line")} <select value={lineFilter} onChange={(event) => setLineFilter(event.target.value)}>
         <option value="">{t("all")}</option>{lines.filter((line) => !line.archived).map((line) =>
@@ -1071,7 +1083,7 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
                     aria-describedby={barTip?.id===String(order.id)?'planning-bar-tooltip':undefined}
                     onClick={() => {setBarTip(null);openEditor(order);}}
                     onFocus={event=>{if(event.currentTarget.matches(':focus-visible')){const el=event.currentTarget;requestAnimationFrame(()=>showBarTip(el,String(order.id)));}}}
-                    aria-label={String(order.code || request?.code) + " · " + localName(productOf(order), lang) +
+                    aria-label={String(order.code || t('notAvailable')) + " · " + localName(productOf(order), lang) +
                       ' · ' + amountOf(order) + ' · ' + t(planningBoardStatus(order)) + ' · ' + t('priority_'+(request?.priority||'normal')) + ' · ' + t('executionPlannedStart') + ': ' + formatTime(order.start_time, lang, zone) +
                       ' · ' + t('executionPlannedFinish') + ': ' + formatTime(order.expected_finish, lang, zone) +
                       (slot.finish?' · '+formatDuration(Math.ceil((slot.finish-slot.start)/60_000),lang):'')+
@@ -1080,9 +1092,9 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
                       (hasRisk ? " · " + t(dueState) : "") +
                       (order.planning_locked_at ? " · " + t("planningLocked") : "")}>
                     <span className="planning-duration-band" aria-hidden="true"/>
-                    <MeasuredGanttCode code={String(order.code||request?.code)}/>
+                    <MeasuredGanttCode code={String(order.code || t('notAvailable'))}/>
                     <span className="planning-job-caption" dir={lang==='ar'?'rtl':'ltr'}>
-                     <strong>{warning&&<span className="planning-risk-mark" title={t(warning)} aria-label={t(warning)}>!</span>}<bdi dir="ltr">{String(order.code||request?.code)}</bdi>{!slot.compact&&' · '+localName(productOf(order),lang)}</strong>
+                     <strong>{warning&&<span className="planning-risk-mark" title={t(warning)} aria-label={t(warning)}>!</span>}<bdi dir="ltr">{String(order.code || t('notAvailable'))}</bdi>{!slot.compact&&' · '+localName(productOf(order),lang)}</strong>
                      {!slot.compact&&<small>{amountOf(order)} · {t(planningBoardStatus(order))}{hasRisk?' · '+t(dueState):''}</small>}
                      {slot.compact&&slot.finish!==null&&<small className="planning-caption-time"><bdi dir="ltr">{captionClock.format(slot.start)}–{captionClock.format(slot.finish)}</bdi> · {formatDuration(Math.ceil((slot.finish-slot.start)/60_000),lang)}</small>}
                      {['high','urgent'].includes(String(request?.priority))&&<span className="planning-gantt-priority">↑ {t('priority_'+request?.priority)}</span>}
@@ -1143,12 +1155,13 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
     {editing && !pendingReason && <div className="planning-overlay" onMouseDown={(event) => {
       if (event.target === event.currentTarget) closeEditor();
     }}><aside className="planning-drawer" ref={drawerRef} role="dialog" aria-modal="true" aria-labelledby="planning-editor-title">
-      <header><div><small><bdi dir="ltr">{String(editing.code || requestOf(editing)?.code)}</bdi></small>
+      <header><div><small><bdi dir="ltr">{String(editing.code || t('notAvailable'))}</bdi></small>
         <h3 id="planning-editor-title" ref={headingRef} tabIndex={-1}>{t("planningScheduleTitle")}</h3>
         <p className="planning-detail-product" style={productStyle(editing)} dir="auto">
           {localName(productOf(editing), lang)}</p><strong className="planning-detail-quantity">{amountOf(editing)}</strong></div>
         <button type="button" aria-label={t("close")} onClick={closeEditor}>×</button></header>
-      <DeliveryContext rows={fulfillment.data?.rows||[]} item={editing.id} t={t} lang={lang} zone={zone}/><p className="planning-detail-status">{t(planningBoardStatus(editing))}{planningTiming(editing,requestOf(editing))&&' · '+t(planningTiming(editing,requestOf(editing))!)}</p>
+      {requestOf(editing)?.request_type !== 'APS_COMBINED' && <DeliveryContext rows={fulfillment.data?.rows||[]} item={editing.id} t={t} lang={lang} zone={zone}/>}<p className="planning-detail-status">{t(planningBoardStatus(editing))}{planningTiming(editing,requestOf(editing))&&' · '+t(planningTiming(editing,requestOf(editing))!)}</p>
+      {requestOf(editing)?.request_type === 'APS_COMBINED' && <CombinedDemandDetails key={String(editing.id)} snapshot={s} t={t} lang={lang} can={can} command={command} item={String(editing.id)}/>}
       {dragReason(editing)&&<p className="planning-warning" role="status">{t(dragReason(editing))}</p>}
       {completionWork.find(w=>w.item_id===editingId)?.held&&<p className="planning-warning" role="alert">{t('planningQualityHold')}</p>}
       <section className="planning-order-summary" aria-label={t('planningOrderReference')}><div className="planning-summary-heading"><strong>{t(editingKind.type)}</strong>{priorityBadge(editing)}</div>

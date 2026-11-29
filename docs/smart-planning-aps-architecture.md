@@ -6,9 +6,13 @@ The [business specification](smart-planning-aps-phase-0.md) sets the scope. APS 
 
 ## Evidence boundary
 
+Use the [Operations Research and Industrial Engineering methodology](operations-research-methodology.md) for future model specifications and evidence linked to versioned input snapshots.
+
 Canonical checkout D:/FactoryLean/Repository/factory-lean-platform, branch development, HEAD `ed235fa5ec7c6d95578947bd269c8d0aad10443d`. The audit read the current code, forward migrations and dated verification records. Eight focused Node test files passed 136 tests across Sales, physical pipe units, exact-slot Planning, the operational board, Maintenance command contracts, actual-line transfer, Lean and Quality. These verify named rules and selected request/component contracts. Port 29721 did not accept the loopback HTTP connection, so current browser behavior, live gate state and deployed SQL parity remain unverified. The local runtime was left untouched. Earlier local evidence is identified as such. No hosted alignment is inferred.
 
 ## Compatibility and gaps
+
+For future strategic extensions, use the [Strategic Feature Register](strategic-feature-register.md) to verify overlap with existing contracts before design. Scenario inputs, observed evidence, approved standards and authorized operational changes need distinct provenance. Compare proposed decisions against a versioned baseline with the same assumptions. Preserve the authority of the existing Planning, Factory Floor, Warehouse, Quality and Lean workflows. Architecture and model selection for each extension remain subject to phase-specific review and approval.
 
 | Area and proposed phase | Verified source behavior and exact references | Reuse, gap and integrity boundary | Owner decisions |
 |---|---|---|---|

@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {requestCreators,requestPresentation,requestQueueMatches,requestStatusMatches} from '../src/utils/request-queue.mjs';
 const request={code:'PO-47',name:'Pipe project'};
-const items=[{product_id:'P',line_id:'L',target_quantity:40,start_time:'2026-10-01T07:00:00Z'}];
+const items=[{code:'PO-0001207',product_id:'P',line_id:'L',target_quantity:40,start_time:'2026-10-01T07:00:00Z'}];
 const products=[{id:'P',name:'PVC pipe',name_ar:'أنبوب بلاستيك',code:'PVC25'}];
 test('request search matches request/product names and codes in EN/AR, with all typed terms required',()=>{
-  for(const search of ['PO-47','pipe project','PVC25','أنبوب بلاستيك','po-47 pvc'])
+  for(const search of ['PO-47','pipe project','PVC25','أنبوب بلاستيك','po-47 pvc',' 207 ','po-0001207'])
     assert.equal(requestQueueMatches(request,items,products,{search}),true);
   assert.equal(requestQueueMatches(request,items,products,{search:'PO-47 missing'}),false);
 });

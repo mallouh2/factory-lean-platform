@@ -112,6 +112,7 @@ const server=createServer(async(req,res)=>{try{
   const selected=url.searchParams.get('select')||'*',columns=selected==='*'?'*':selected.split(',').map(ident).join(',');
   const conditions=[];for(const[k,v]of url.searchParams){if(['select','order','limit','offset'].includes(k))continue;const column=ident(k),operator=v.slice(0,v.indexOf('.')),value=v.slice(v.indexOf('.')+1);
    if(['eq','gte','lte','gt','lt'].includes(operator))conditions.push(column+({eq:'=',gte:'>=',lte:'<=',gt:'>',lt:'<'})[operator]+quote(value));
+   else if(table==='production_orders'&&k==='code'&&operator==='ilike'&&/^%[a-z0-9-]{1,120}%$/i.test(value))conditions.push(column+' ilike '+quote(value));
    else if(operator==='is'&&['null','true','false'].includes(value))conditions.push(column+' is '+value);
    else if(operator==='in'&&/^\([a-f0-9,"-]+\)$/i.test(value))conditions.push(column+' in('+value.slice(1,-1).replaceAll('"','').split(',').map(quote).join(',')+')');
    else throw Error('Unsupported bounded filter');}

@@ -1,3 +1,7 @@
+# 29 November 2026 — APS Phase 1B accepted and complete
+
+The [Phase 1B contract](docs/aps-phase-1b-combined-production.md) records owner acceptance, operational and shipment safeguards, allocation and reconciliation evidence, final History clarification and partial search. The [master roadmap](docs/product-roadmap.md) and [Strategic Feature Register](docs/strategic-feature-register.md) retain all 18 future objectives and their approval gates. Next is specialized research and technical design for Phase 1C Changeover Standards. Implementation needs separate approval. See `D:/FactoryLean/Reports/Project-Continuity/CURRENT-HANDOFF.md` for the verified remote checkpoint.
+
 # 23 November 2026 — Approved Group 6A design checkpoint
 
 The owner accepted the Lean Analysis, Downtime and simplified Startup recording designs, including the Group 6A corrections. Standards & Libraries visibly identifies the active tab and supports keyboard switching in English and Arabic. This checkpoint includes alternative-line loss recovery, trusted local loss-estimate saving, the confirmed-startup recording migration, and the approved Downtime review and background-refresh improvements. The local migration contract and the Startup, Quality and Warehouse rollback checks were verified. The five preview stops remain in the existing local database. APS and F37 remain on hold.

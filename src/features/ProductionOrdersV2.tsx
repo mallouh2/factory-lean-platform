@@ -291,7 +291,7 @@ export default function ProductionOrdersV2(props: FeatureProps & { onPlanItem?: 
           onClick={(event) => { openerRef.current = event.currentTarget; setCreatedId(null); setSelectedId(String(request.id)); setScreen("details"); }}>
           <span className="orders-v2-identity">
             <strong dir="auto">{String(request.name)}</strong>
-            <small><OrderReference reference={request.code} item={request.id}/></small>
+            <small>{t("productionParentRequest")} <OrderReference reference={request.code} item={request.id}/></small>
             <small>{t(requestOriginLabel(request.request_type))}</small>
             <small className="requests-requester">{t(request.request_type === 'INTERNAL_PRODUCTION' ? 'internalCreatedBy' : 'requestedBy')}: {String(request.requested_by_name || t('requestCreatorNotRecorded'))}</small>
             <span className="orders-v2-row-progress">{t('itemsCompleted').replace('{completed}', String(completed)).replace('{total}', String(requestItems.length))}</span>
@@ -299,7 +299,7 @@ export default function ProductionOrdersV2(props: FeatureProps & { onPlanItem?: 
           <span className="orders-v2-line"><small>{t("requestProducts")}</small>
             {t(requestItems.length === 1 ? "productCountOne" : "productCount").replace("{count}", String(requestItems.length))}
             <span className="orders-v2-quantities">{requestItems.slice(0, 2).map((item) =>
-              <span key={String(item.id)} dir="auto"><ProductIdentity productId={item.product_id} productItemId={item.id}>{localName(productOf(item), lang)}: {quantity(item.target_quantity)} {unitOf(item)}</ProductIdentity></span>)}
+              <span key={String(item.id)} dir="auto"><bdi dir="ltr">{String(item.code || "")}</bdi> · <ProductIdentity productId={item.product_id} productItemId={item.id}>{localName(productOf(item), lang)}: {quantity(item.target_quantity)} {unitOf(item)}</ProductIdentity></span>)}
               {requestItems.length > 2 &&
                 <span dir="auto">{t("moreProducts").replace("{count}", String(requestItems.length - 2))}</span>}
             </span>

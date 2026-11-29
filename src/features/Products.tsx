@@ -12,7 +12,8 @@ export default function Products(props: FeatureProps) {
   const [preview,setPreview]=useState<Row|null>(null),[quantity,setQuantity]=useState('1');
   const requirements=useSupply<{theoretical:boolean;compound_quantity_kg:number|null;formula_version:number|null;raw_materials:SupplyRow[]|null}>(s,'requirements',
     {selected:String(preview?.id||''),quantity,unit:String(preview?.stock_unit||'')},!!preview&&Number(quantity)>0&&!!preview.stock_unit);
-  const rows=s.tables.products.filter(row=>(localName(row,lang)+' '+row.code).toLowerCase().includes(search.toLowerCase()));
+  const term=search.trim().toLocaleLowerCase();
+  const rows=s.tables.products.filter(row=>[row.name,row.name_ar,row.code].some(value=>String(value??'').toLocaleLowerCase().includes(term)));
   const open=(row:Row)=>{setEditing(row);};
   return <section className="panel supply-page" dir={lang==='ar'?'rtl':'ltr'}>
     <header className="section-head"><input aria-label={t('search')} placeholder={t('search')} value={search} onChange={e=>setSearch(e.target.value)}/>{can('orders','create')&&<button className="primary" onClick={()=>open({})}>{t('addProduct')}</button>}</header>

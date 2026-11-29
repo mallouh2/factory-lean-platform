@@ -90,6 +90,25 @@ test('Configuring a historical stock-unit row preserves current catalogue unit a
 });
 test('Warehouse dispatch treats read access separately from protected issue authority',async()=>{for(const allowed of[true,false]){let applied=0;const h=harness('Warehouse',{rows:[],orders:[order],total:0,orders_total:1,pool:{rows:[{id:'L',ordered:'100',reserved:'40',dispatched:'0',outstanding:'100',dispatchable:'40'}]}},(_m,a='view')=>a!=='issue'||allowed,async name=>{assert.equal(name,'dispatch_sales_quantity');if(!allowed)throw Error('permissionError');applied++;});h.nodes().find(n=>n.props?.id?.endsWith('-requests-tab')).props.onClick();h.nodes().find(n=>typeof n.props?.onDispatch==='function').props.onDispatch(order,line);h.nodes().find(n=>n.type==='button'&&n.props.children===en.confirmDispatch).props.onClick();await new Promise(r=>setImmediate(r));assert.equal(applied,allowed?1:0);if(!allowed)assert.ok(h.html().includes(en.permissionError));}});
 test('Physical pooled dispatch submits the selected partial quantity without source picks',async()=>{const calls=[],h=harness('Warehouse',{rows:[],orders:[order],total:0,orders_total:1,pool:{rows:[{id:'L',ordered:'100',reserved:'40',dispatched:'0',outstanding:'100',dispatchable:'40',source_assigned:'0'}]}},()=>true,async(...args)=>calls.push(args));h.nodes().find(n=>n.props?.id?.endsWith('-requests-tab')).props.onClick();h.nodes().find(n=>typeof n.props?.onDispatch==='function').props.onDispatch(order,line);assert.ok(!h.nodes().some(n=>n.type?.name==='SourceAllocationFields'));h.nodes().find(n=>n.type==='input'&&n.props.inputMode==='decimal').props.onChange({target:{value:'41'}});assert.equal(h.nodes().find(n=>n.type==='button'&&n.props.children===en.confirmDispatch).props.disabled,true);h.nodes().find(n=>n.type==='input'&&n.props.inputMode==='decimal').props.onChange({target:{value:'20'}});const button=h.nodes().find(n=>n.type==='button'&&n.props.children===en.confirmDispatch);assert.equal(button.props.disabled,false);button.props.onClick();await new Promise(r=>setImmediate(r));assert.equal(calls[0][0],'dispatch_sales_quantity');assert.equal(calls[0][1].quantity,'20');assert.equal(calls[0][1].line,'L');assert.equal(calls[0][1].factory,'F');assert.ok(calls[0][1].request_id);});
+test('Complete shipment offers only whole-order dispatch when every remaining line is ready',async()=>{
+ const calls=[];
+ for(const ready of [false,true]){
+  const h=harness('Warehouse',{rows:[],orders:[order],total:0,orders_total:1,pool:{
+   complete_order_dispatchable:ready,rows:[{id:'L',ordered:'100',reserved:'100',dispatched:'0',outstanding:'100',dispatchable:'0',allows_partial:false}]
+  }},()=>true,async(...args)=>calls.push(args));
+  h.nodes().find(n=>n.props?.id?.endsWith('-requests-tab')).props.onClick();
+  h.nodes().find(n=>typeof n.props?.onDispatch==='function').props.onDispatch(order,line);
+  const button=h.nodes().find(n=>n.type==='button'&&n.props.children===en.dispatchCompleteOrder);
+  assert.equal(button.props.disabled,!ready);
+  assert.ok(!h.nodes().some(n=>n.type==='input'&&n.props.inputMode==='decimal'));
+  button.props.onClick();
+  await new Promise(resolve=>setImmediate(resolve));
+ }
+ assert.equal(calls.length,1);
+ assert.equal(calls[0][0],'dispatch_sales_order');
+ assert.equal(calls[0][1].line,null);
+ assert.equal(calls[0][1].sales_order,order.id);
+});
 test('Create Sales preserves typed unit, exact optional customer time and hold default, without a promise writer',async()=>{
  const calls=[],h=harness('SalesOrders',{rows:[],total:0},()=>true,async(...args)=>calls.push(args));
  h.nodes().find(n=>n.type==='button'&&n.props.children===en.salesCreate).props.onClick();

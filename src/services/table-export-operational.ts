@@ -21,7 +21,7 @@ export type OperationalDataset = keyof typeof operationalDatasets;
 type Client = Awaited<ReturnType<typeof authenticatedClient>>['db'];
 type Row = Record<string, unknown>;
 const invalid = (): never => { throw { code: '22023' }; };
-const historyKeys = ['request', 'product', 'unit', 'technician', 'shift', 'from', 'to', 'scrap', 'minimum_scrap', 'corrected', 'measurement_unit', 'scrap_metric', 'scrap_scope',
+const historyKeys = ['order', 'request', 'product', 'unit', 'technician', 'shift', 'from', 'to', 'scrap', 'minimum_scrap', 'corrected', 'measurement_unit', 'scrap_metric', 'scrap_scope',
   ...['good', 'scrap', 'unfinished'].flatMap(k => [`${k}_op`, `${k}_min`, `${k}_max`])];
 const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !value.startsWith('0000') && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 
@@ -37,7 +37,7 @@ export function operationalRequest(dataset: OperationalDataset, filters: Row, so
     if (Object.entries(filters).some(([key, v]) => !historyKeys.includes(key) || typeof v !== 'string' || v.length > 3000)) invalid();
     const f = filters as Record<string, string>;
     for (const key of ['from', 'to']) if (f[key] && !validDate(f[key])) invalid();
-    for (const key of ['request', 'product', 'technician', 'shift', 'unit']) for (const value of (f[key] || '').split(',').filter(Boolean)) {
+    for (const key of ['order', 'request', 'product', 'technician', 'shift', 'unit']) for (const value of (f[key] || '').split(',').filter(Boolean)) {
       if (value === 'unknown' && ['technician', 'shift'].includes(key)) continue;
       if (key === 'unit') { if (!/^(line|machine):[0-9a-f-]{36}$/i.test(value)) invalid(); historyUuid(value.split(':')[1]); }
       else historyUuid(value);
@@ -114,7 +114,7 @@ export function operationalReport(dataset: OperationalDataset, language: 'en' | 
   const name = (r: Row, key: string) => (language === 'ar' ? r[key + '_ar'] || r[key] : r[key]) ?? null;
   const unit = (value: unknown) => value == null ? null : t(String(value));
   const definitions: [string, string, ExportColumn['type']?][] = dataset === 'production-history' ? [
-    ['request_code', 'productionOrder'], ['item_code', 'tableExportItem'], ['product_code', 'code'], ['product_name', 'product'],
+    ['item_code', 'productionOrder'], ['product_code', 'code'], ['product_name', 'product'],
     ['unit_name', 'recordingUnit'], ['shift_name', 'productionShift'], ['created_at', 'tableExportRecordedAt', 'datetime'],
     ['technician_name', 'recordingTechnician'], ['good_quantity', 'tableExportGross', 'number'], ['effective_good', 'tableExportCorrectedGross', 'number'],
     ['effective_scrap', 'leanDiscardedLegacy', 'number'], ['effective_unfinished', 'unfinishedQuantity', 'number'], ['unit', 'unit'],
@@ -143,7 +143,7 @@ export function operationalReport(dataset: OperationalDataset, language: 'en' | 
 export function operationalFilterText(dataset: OperationalDataset, filters: Row, sort: string | undefined, direction: string | undefined, t: (key: string) => string, identity?: Row, language: 'en' | 'ar' = 'en') {
   if(dataset==='warehouse-stored-wip')return t('all');
   if(dataset==='warehouse-requests')return `${language==='ar'?'صفحة':'Page'} ${filters.department_page} · ${t(String(filters.status||'active'))} · ${filters.search||t('all')} · ${filters.kind?warehouseRequestLabels(language)[filters.kind as keyof ReturnType<typeof warehouseRequestLabels>]:t('all')}`;
-  const labels: Record<string, string> = { from: 'historyFrom', to: 'historyTo', request: 'productionOrder', product: 'product', unit: 'recordingUnit', technician: 'recordingTechnician', shift: 'productionShift', corrected: 'historyCorrections', measurement_unit: 'unit', scrap: 'leanDiscardedLegacy', minimum_scrap: 'historyMinimum', scrap_metric: 'historyMetric', scrap_scope: 'historyScope' };
+  const labels: Record<string, string> = { from: 'historyFrom', to: 'historyTo', order: 'productionOrder', request: 'productionParentRequest', product: 'product', unit: 'recordingUnit', technician: 'recordingTechnician', shift: 'productionShift', corrected: 'historyCorrections', measurement_unit: 'unit', scrap: 'leanDiscardedLegacy', minimum_scrap: 'historyMinimum', scrap_metric: 'historyMetric', scrap_scope: 'historyScope' };
   const translated = (key: string, value: unknown) => {
     const v = String(value);
     if (key.endsWith('_op')) return t('historyOperator_' + v);

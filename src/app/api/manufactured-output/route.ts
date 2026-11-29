@@ -1,6 +1,7 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {authenticatedClient,verifyOrigin} from '@/services/authorization';
 import {exactRecordingPayload,recordingFailure,recordingFetch} from '@/utils/production-recording-v3.mjs';
+import {receivingOrderReferences} from '@/services/warehouse-receiving';
 const headers={'Cache-Control':'private, no-store'};
 const uuid=(v:unknown)=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 function failure(error:unknown){
@@ -18,6 +19,9 @@ export async function GET(req:NextRequest){try{
  const {db}=await authenticatedClient(recordingFetch());
  if(mode==='compensation'&&!target)throw {code:'22023'};
  const {data,error}=mode==='planning'?await db.rpc('manufactured_planning_work_read',{factory,after_id:after}):mode==='compensation'?await db.rpc('production_compensation_read',{factory,target}):mode==='order'?await db.rpc('manufactured_output_order_read',{factory,target}):mode==='completion'?await db.rpc(target?'manufactured_completion_context':'manufactured_completion_read',{factory,page,...(target?{target,work_id:work}:{})}):mode==='receiving'?await db.rpc(target?'manufactured_receiving_context':'manufactured_receiving_read',{factory,page,...(target?{target}:{})}):await db.rpc('manufactured_output_read',{factory,mode,target,page});if(error)throw error;
+ if(mode==='receiving'&&Array.isArray(data?.rows)){
+  return NextResponse.json({...data,rows:await receivingOrderReferences(db,factory!,data.rows)},{headers});
+ }
  return NextResponse.json(data,{headers});
 }catch(error){return failure(error)}}
 export async function POST(req:NextRequest){try{

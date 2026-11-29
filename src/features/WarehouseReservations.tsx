@@ -4,7 +4,8 @@ import type {FeatureProps} from './types';
 import {useSupply} from './useSupply';
 import {historyNumber} from '@/utils/production-history-view.mjs';
 export type InventoryExplanation={summary:{on_hand:string|null;reserved:string|null;available:string|null;projected:string|null;unit:string|null};rows:{id:string|null;quantity:string;kind:string;order_id:string|null;reference:string|null;status:string;purpose:string;sources:{label:string|null;quantity:string}[]}[];total:number;page:number;pages:number;known_reserved:string|null;unattributed_reserved:string;reconciled:boolean|null;difference:string|null;recent:Record<string,unknown>[]};
-export default function WarehouseReservations({props,data,unit,busy,onPage}:{props:FeatureProps;data:InventoryExplanation;unit:string|null;busy:boolean;onPage:(page:number)=>void}){
+type ReservationProps=Pick<FeatureProps,'snapshot'|'t'|'lang'|'can'>;
+export default function WarehouseReservations({props,data,unit,busy,onPage}:{props:ReservationProps;data:InventoryExplanation;unit:string|null;busy:boolean;onPage:(page:number)=>void}){
  const {lang,t,can}=props,say=(en:string,ar:string)=>lang==='ar'?ar:en,[order,setOrder]=useState<{id:string;kind:string}|null>(null);
  const q=(v:unknown)=>(historyNumber(v,lang)??t('notAvailable'))+(unit?' '+t(unit):'');
  const purpose=(r:InventoryExplanation['rows'][number])=>r.kind==='SALES'?say('Sales fulfillment','تجهيز طلب مبيعات'):r.kind==='PRODUCTION'?say('Production materials','مواد للإنتاج'):r.kind==='UNATTRIBUTED'?say('Unattributed reserved balance','رصيد محجوز غير منسوب لطلب'):say('Material reservation','حجز مواد');
@@ -19,7 +20,7 @@ export default function WarehouseReservations({props,data,unit,busy,onPage}:{pro
   {order&&<ReservationOrder props={props} order={order} onClose={()=>setOrder(null)}/>}
  </section>;
 }
-function ReservationOrder({props,order,onClose}:{props:FeatureProps;order:{id:string;kind:string};onClose:()=>void}){
+function ReservationOrder({props,order,onClose}:{props:ReservationProps;order:{id:string;kind:string};onClose:()=>void}){
  const {t,lang}=props,say=(en:string,ar:string)=>lang==='ar'?ar:en;
  const read=useSupply<Record<string,any>>(props.snapshot,'order',{item:order.id,kind:order.kind},true,'/api/warehouse-inventory');
  const r=read.data,q=(v:unknown,u:string)=>(historyNumber(v,lang)??t('notAvailable'))+' '+t(u);

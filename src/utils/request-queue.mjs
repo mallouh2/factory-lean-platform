@@ -40,7 +40,7 @@ export function requestQueueMatches(request, items, products, { search = '', pro
   const words = search.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const text = [request.code, request.name, ...items.flatMap(item => {
     const found = products.find(product => product.id === item.product_id);
-    return [found?.name, found?.name_ar, found?.code];
+    return [item.code, found?.name, found?.name_ar, found?.code];
   })].join(' ').toLocaleLowerCase();
   return words.every(word => text.includes(word));
 }

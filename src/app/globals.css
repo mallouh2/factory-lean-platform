@@ -4394,6 +4394,19 @@ dialog :is(.table-wrap, .quality-table-wrap, .inventory-table-scroll) {
 .planning-pointer-ghost .planning-drag-caption{display:none}
 .planning-bar-tooltip{position:fixed;z-index:1000;pointer-events:none;box-sizing:border-box;padding:12px;border:1px solid var(--fl-border-default);border-radius:8px;background:var(--fl-surface-default);color:var(--fl-text-primary);box-shadow:var(--fl-shadow-dialog);font-size:13px;line-height:1.4;max-height:calc(100dvh - 16px);overflow:auto;overflow-wrap:anywhere}
 .planning-bar-tooltip p{margin:4px 0}.planning-bar-tooltip dl{margin:8px 0 0}.planning-bar-tooltip dl>div{display:flex;justify-content:space-between;gap:12px}.planning-bar-tooltip dd{margin:0;text-align:end}
+.aps-compact-tooltip{overflow:visible;max-height:none}
+.aps-planning-caption{display:block;line-height:1.3;color:var(--fl-text-secondary)}
+.aps-compact-tooltip .aps-planning-caption{display:inline}
+.aps-demand-table{width:100%;border-collapse:collapse;margin-block:8px;overflow-wrap:anywhere}
+.aps-demand-table th,.aps-demand-table td{text-align:start;vertical-align:top;padding:6px;border-block-end:1px solid var(--fl-border-default)}
+@media(max-width:700px){
+  .aps-demand-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .aps-demand-table,.aps-demand-table tbody,.aps-demand-table tr{display:block}
+  .aps-demand-table tr{padding-block:6px;border-block-end:1px solid var(--fl-border-default)}
+  .aps-demand-table td{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:6px;border:0;padding:3px 0}
+  .aps-demand-table td::before{content:attr(data-label);color:var(--fl-text-secondary)}
+  .aps-demand-table td>div{min-width:0}
+}
 .planning-gantt-v4 .planning-gantt-compact .planning-caption-time{color:var(--fl-text-secondary)}
 
 /* Measured PO labels never change proportional timeline geometry. */
