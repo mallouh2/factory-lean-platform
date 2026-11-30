@@ -18,4 +18,6 @@ Factory Lean will progressively evolve from manufacturing operations management 
 
 ## Roadmap and handover review
 
+The [Phase 1C implementation](aps-phase-1c-changeover-standards.md#final-owner-acceptance-and-pilot-registration) is owner-accepted. The [pilot policy](aps-phase-1c-qualification-policy-proposal.md) is approved, with cohort-specific registration pending verified context and prospective cutoffs. Advisory Planning and automatic adoption remain disabled. Progressive configuration and continuous learning apply to future relevant capabilities. FL-SF-05 SMED and FL-SF-12 Data Confidence keep their existing implementation gates. Phase 1D startup and restart standards are next under separate authorization. The APS sequence is preserved.
+
 The [Strategic Feature Register](strategic-feature-register.md) is the authority for the approved capabilities and stable IDs. In each roadmap review and project handover, link to the register and account for every ID. Record any owner-approved scope, status, dependency or sequencing change against its ID. Keep deferred items visible and record their next decision gate. Retain the record and approval evidence if an objective is ever retired or superseded.

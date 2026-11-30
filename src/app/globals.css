@@ -3960,6 +3960,53 @@ details.panel > summary {
 .lean-column-filter button { margin-block: 6px; }
 .lean-timeline { display: grid; gap: 16px; }
 .lean-timeline article, .lean-action { border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-block: 12px; overflow-wrap: anywhere; }
+.lean-changeover-state { margin-block: 12px; }
+.lean-changeover-settings fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.lean-changeover-source { display: flex; align-items: baseline; gap: 8px; margin-block: 8px; }
+.lean-changeover-source input { inline-size: auto; }
+.lean-changeover-evidence { display: flex; flex-wrap: wrap; gap: 16px; }
+.lean-changeover-evidence dd { margin-inline-start: 0; }
+.lean-changeover-matrix { list-style: none; margin-block: 12px; padding-inline-start: 0; }
+.lean-changeover-matrix > li { border-block-end: 1px solid var(--border); padding-block: 8px; }
+.lean-changeover-matrix dl { margin-block: 6px 0; }
+.changeover-matrix-row { display:grid; grid-template-columns:minmax(0,1.25fr) repeat(2,minmax(0,1fr)); gap:.65rem 1rem; }
+.changeover-direction { display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem .5rem; }
+.changeover-direction .sr-only { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.changeover-metric { min-inline-size:0; }
+.changeover-metric dt { color:var(--muted); font-size:.82rem; }
+.changeover-metric dd { display:flex; flex-wrap:wrap; align-items:baseline; gap:.25rem .5rem; margin-inline-start:0; }
+.changeover-metric bdi { overflow-wrap:anywhere; }
+.changeover-chip { display:inline-block; max-inline-size:100%; padding:.14em .55em; border-radius:.4rem; background:#eaf0f5; color:#324b5d; line-height:1.45; font-weight:600; overflow-wrap:anywhere; }
+.changeover-chip[data-tone="ready"] { background:#e4f2ef; color:#14584d; }
+.changeover-chip[data-tone="review"] { background:#fbecd8; color:#763e14; }
+.changeover-empty { margin-block:.7rem; padding:.75rem; border-inline-start:2px solid var(--border); }
+.changeover-empty p { margin-block:.2rem .55rem; }
+.changeover-row-details { margin-block:.28rem .1rem; color:var(--muted); }
+.changeover-row-details summary { padding-block:.35rem; cursor:pointer; }
+.changeover-row-details p { margin-block:.15rem .45rem; }
+.changeover-advice-heading { display:flex; align-items:baseline; flex-wrap:wrap; gap:.25rem .5rem; color:inherit; }
+.changeover-advice summary { cursor:pointer; padding-block:.35rem; }
+.changeover-advice .changeover-basic-amount { margin-block:.4rem; }
+.changeover-advice-fallback,.changeover-basic-amount { display:block; margin-block-start:.22rem; }
+.changeover-advice-body { border-inline-start:2px solid var(--border); margin-block:.35rem .7rem; padding-inline-start:.75rem; }
+.changeover-advice-body p { margin-block:.4rem .6rem; }
+.changeover-advice-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; margin-block:.6rem; }
+.changeover-approval { margin-block:.75rem; }
+.changeover-approval small { display:block; color:var(--muted); }
+.changeover-demo { max-inline-size:65rem; margin-inline:auto; padding:clamp(1rem,4vw,2.5rem); }
+.changeover-demo header > strong { color:#14584d; }
+.changeover-demo h1 { margin-block:.25rem .5rem; font-size:clamp(1.45rem,3vw,2rem); }
+.changeover-demo header p { margin-block:.3rem 1rem; color:var(--muted); }
+.changeover-demo nav { display:flex; flex-wrap:wrap; gap:.4rem; margin-block-end:.8rem; }
+.changeover-demo nav a { display:inline-block; padding:.45rem .65rem; border:1px solid var(--border); border-radius:.35rem; }
+.changeover-demo nav a[aria-current] { background:#eaf0f5; color:#244c65; font-weight:700; }
+.changeover-demo-panel { padding:clamp(.7rem,2vw,1.3rem); border:1px solid var(--border); background:var(--surface); border-radius:.6rem; }
+.changeover-demo .field { max-inline-size:28rem; margin-block-end:.6rem; }
+@media(max-width:660px) {
+  .changeover-matrix-row { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.3rem .55rem; }
+  .changeover-direction { grid-column:1/-1; }
+}
 .lean-timeline header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .lean-timeline dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(160px,1fr)); gap: 12px; }
 .lean-timeline dl > div { display: grid; gap: 4px; }

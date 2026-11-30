@@ -4,6 +4,10 @@
 
 Before implementation, verify the current Factory Lean workflow, research the proposed scientific basis and comparable products, define the applicable model and fair baseline, and obtain approval for scope, data, success thresholds and operational safeguards. Separate mathematical verification, software verification and validation against factory evidence. Competitor names are research leads. Record official evidence, product scope and access conditions before making capability or parity claims. See the [existing competitor evidence register](PRODUCT_DIFFERENTIATORS.md#competitor-evidence-register).
 
+## APS Phase 1C checkpoint
+
+The owner accepted [Phase 1C changeover standards and continuous learning](aps-phase-1c-changeover-standards.md#final-owner-acceptance-and-pilot-registration) on 30 November 2026. Phase 1C supplies versioned standards and timing evidence for FL-SF-05, and applies the provenance, evidence eligibility and uncertainty principles of FL-SF-12. All 18 strategic objectives retain their approved future status and separate implementation gates. Controlled verification and the approved pilot policy leave genuine plant validation pending.
+
 ## A. Operations Research and decision support
 
 ### FL-SF-01 — What-If Analysis (priority)

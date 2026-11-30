@@ -12,6 +12,7 @@ import LossImpactReview from "./LossImpactReview";
 import { MaintenanceCreate } from "./MaintenanceRequest";
 import DowntimeReference from './DowntimeReference';
 import AuditHistory from "./AuditHistory";
+import ChangeoverCapture from "./ChangeoverCapture";
 
 export default function DowntimeCapture({ snapshot: s, t, lang, command, can, initialEventId, onReferenceClose, onMaintenanceRepairOpen }: FeatureProps & {
   initialEventId?: string | null; onReferenceClose?: () => void;
@@ -221,6 +222,9 @@ export default function DowntimeCapture({ snapshot: s, t, lang, command, can, in
             <div><dt>{t("lossRawStop")}</dt><dd>{elapsed(focused)} · {t("downtimeSourceRecorded")}</dd></div>
             <div><dt>{t(focused.approved_cause_id ? "downtimeApprovedCause" : "downtimeInitialReason")}</dt><dd>{focused.approved_cause_id ? reasonName(focused.approved_cause_id) : stopName(focused)}</dd></div>
           </dl>
+          {focused.stop_nature==="planned"&&focused.planned_activity==="changeover"&&focused.ended_at
+            &&can("lean","view")&&can("lean_standards","edit")&&can("orders","view")&&can("downtime","approve")&&
+            <ChangeoverCapture {...{factory,zone,t,lang}} event={String(focused.id)}/>}
           {focused.ended_at ? <LossImpactReview {...{ snapshot: s, t, lang, command, can }}
             eventId={String(focused.id)} history={eventHistory} onMaintenanceRepairOpen={onMaintenanceRepairOpen}>
           {canReview && focused.ended_at && !focused.approved_at && <details className={styles.disclosure}>

@@ -4,6 +4,8 @@ Operations Research (OR) and Industrial Engineering (IE) are the scientific foun
 
 ## Required model record
 
+Use the [permanent Scientific Reference Register](scientific-reference-register.md) for modeling claims. Distinguish established equations, published models, industrial practices, Factory Lean derivations, engineering policies and unvalidated hypotheses. Record the applicable source section, verification date, review depth, assumptions and limitations.
+
 Index each authorized model version in the [Mathematical Model Register](mathematical-model-register.md) using its [strategic feature ID](strategic-feature-register.md) or approved APS phase. Store scientific references, equations and applicable matrices with the engineering record. Before development, verify current workflow overlap, evaluate scientific and competitor evidence, and agree on the decision, baseline and owner approval gates.
 
 Use one versioned record per future optimization capability. Link existing requirements, data contracts, approval rules, and evidence rather than copying them. The record identifies its owner, applicable factory and model version. Mark any inapplicable item with a reason and any unresolved requirement with its approval dependency.
@@ -25,6 +27,8 @@ Use one versioned record per future optimization capability. Link existing requi
 
 ## Evidence and reproducibility
 
+Apply **Progressive Configuration — Advanced Features Are Optional** and **Continuous Learning — Progressive Activation**. While planning influence is off, preserve existing workflows and safeguards. Eligible collection, analysis and qualification may continue under independent permissions, privacy and retention controls. Scope enabled use to eligible contexts and metrics. Apply these rules to future startup/restart, rates, forecasts, Maintenance estimates, Golden Run, bottleneck detection, delivery risk and SPC within their separate phase approvals.
+
 Treat data confidence as a requirement for each recommendation. Identify measured, manually entered, imported, estimated, missing and outdated inputs with their provenance and coverage. Test evidence sufficiency for the decision at hand and withhold unsupported claims of feasibility, optimality or savings. Keep mathematical checks, software verification and operational validation distinct.
 
 - **Software verification** tests that code, interfaces, and operational controls behave as specified. **Mathematical verification** tests that the formulation and calculations express the intended rules and produce correct results for known cases. **Operational validation** tests whether those assumptions and predictions are credible for the factory and intended decision. Passing software tests, even on realistic fixtures, cannot establish operational validation. Report each level's evidence and limits individually. [Sargent, verification and validation of simulation models](https://www.tandfonline.com/doi/full/10.1057/jos.2012.20)
@@ -33,6 +37,10 @@ Treat data confidence as a requirement for each recommendation. Identify measure
 - AI may help interpret evidence or explain a verified result, with traceability back to the model output and sources. AI cannot invent inputs, missing observations, constraints, approvals, or results, substitute for a solver or checker, or authorize an action.
 
 ## Research principles and Factory Lean assumptions
+
+### Database function verification
+
+For every new or modified database function, record syntax verification separately from runtime verification. Run representative calls covering meaningful branches, nonempty results, and allowed and denied permissions. Include evidence-backed and edge cases where these matter to the decision. Run the actual function in safe rollback fixtures before migration application where technically feasible and authorized, using the existing environment. Preserve the migration authorization boundary. Record any pre-application gap and run those cases after authorized application. Controlled software fixtures do not establish operational or plant validity.
 
 | Area | Research-backed principle | Factory Lean application and limits |
 |---|---|---|

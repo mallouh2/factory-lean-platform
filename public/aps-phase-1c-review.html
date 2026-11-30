@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Factory Lean · Changeover owner review</title>
+<style>
+  :root{color-scheme:light;--ink:#172a39;--muted:#405769;--line:#cbd8e2;--accent:#07566a;--paper:#fff;--soft:#edf5f8}
+  *{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+  main{max-width:850px;margin:auto;padding:clamp(16px,5vw,56px)}
+  h1{line-height:1.15;letter-spacing:-.025em;font-size:clamp(1.8rem,6vw,3rem);margin:.35em 0}
+  p{margin:.5em 0 1em}.scope{color:var(--accent);font-weight:700}.intro{max-width:66ch;color:var(--muted)}
+  details{background:var(--paper);border:1px solid var(--line);border-radius:10px;margin:12px 0;overflow-wrap:anywhere}
+  summary{padding:14px 17px;cursor:pointer}summary span{display:inline-block;min-width:8rem;color:var(--accent);margin-inline-end:10px}
+  summary:focus-visible,a:focus-visible{outline:3px solid #1d728d;outline-offset:4px}
+  details[open]>summary{background:var(--soft);border-bottom:1px solid var(--line);border-radius:10px 10px 0 0}
+  .stage-content{padding:8px 17px 16px}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;margin:8px 0 16px}
+  .metrics div{background:var(--soft);padding:10px 14px;border-radius:8px}.metrics dt, .metrics span{color:var(--muted)}
+  .metrics dd{margin:2px 0 0}.metrics .reading{display:block}a{color:#07566a}
+  table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:8px 4px;border-bottom:1px solid var(--line)}
+  code{font-size:.89em;background:var(--soft);padding:.08em .3em;border-radius:3px;overflow-wrap:anywhere}
+  footer{color:var(--muted);margin-top:24px}@media(max-width:480px){summary span{display:block;min-width:0}.stage-content{padding-inline:12px}}
+</style></head>
+<body><main><header>
+  <div class="scope">Controlled demonstration · replay of rolled-back verification</div>
+  <h1>From changeover evidence to Planning advice</h1>
+  <p class="intro">Follow two synthetic pipe orders on one extrusion line. Values come from test measurements in the canonical local database. This replay does not read or change live settings.</p>
+</header>
+<details id="learning" open>
+    <summary><span>Learning</span><strong>Keep Planning on its basic setup allowance</strong></summary><div class="stage-content">
+  <p>Advanced Planning is off while the line records production. The worker processes time and weighed scrap separately. It published the scrap candidate while advice was disabled: <strong>0.25 kg</strong>.</p>
+  <p>The independent holdout and signed evidence remained available for review. The numeric test policy required 3 training and 2 validation observations at 90% confidence. These short-interval test values are separate from the proposed factory policy.</p></div></details>
+<details id="readiness" >
+    <summary><span>Readiness</span><strong>Qualify both metrics and review their sources</strong></summary><div class="stage-content">
+  <dl class="metrics"><div><dt>Initial time candidate</dt><dd><strong>1.25 s</strong>
+    <span>3 training · 2 validation</span></dd></div>
+    <div><dt>Scrap candidate</dt><dd><strong>0.25 kg</strong>
+    <span>3 training · 2 validation</span></dd></div></dl>
+  <p>The controlled policy qualified both cohorts. A qualified metric is available for pilot review. Useful planned coverage and benefit against the baseline still govern the production recommendation.</p></div></details>
+<details id="partial" >
+    <summary><span>Activation</span><strong>Use partial coverage and let Planning find the transition</strong></summary><div class="stage-content">
+  <p>The controlled activation first opted into time only. Planning found the verified predecessor and successor from the approved sequence. No manual transition selection was needed.</p>
+  <table><thead><tr><th>Controlled setting</th><th>Time</th><th>Scrap</th></tr></thead>
+    <tbody><tr><td>Time only</td><td>1.25 s</td><td>Policy excludes this metric</td></tr>
+    <tr><td>Both approved</td><td>1.25 s</td><td>0.25 kg</td></tr>
+    <tr><td>Applicable engineering rule</td><td>0 s approved zero</td><td>0.25 kg</td></tr></tbody></table></div></details>
+<details id="supersession" >
+    <summary><span>New evidence</span><strong>Adopt a newly qualified time estimate automatically</strong></summary><div class="stage-content">
+  <p>A fresh chronological holdout qualified time revision <strong>2</strong> under policy revision <strong>3</strong>. Automatic adoption selected <strong>1.3125 s</strong>. Scrap retained its independent estimate.</p>
+  <p>Model <code>FL-MM-APS1C-05@0.1</code> · 6 linked observations</p></div></details>
+<details id="fallback" >
+    <summary><span>Correction</span><strong>Withdraw affected advice without moving the schedule</strong></summary><div class="stage-content">
+  <dl class="metrics"><div><dt>Time</dt><dd>Estimate invalidated</dd></div>
+    <div><dt>Scrap</dt><dd>Source evidence corrected</dd></div></dl>
+  <p>Time invalidation and a later correction to supporting scrap evidence restored fallback. Historical snapshots remained reproducible. The approved plan and all controlled data changes rolled back.</p></div></details>
+<footer><a href="/?view=lean">Open live Changeover standards</a> · <a href="/?view=planning">Open live Planning</a></footer>
+</main></body></html>

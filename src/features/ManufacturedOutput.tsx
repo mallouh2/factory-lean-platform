@@ -3,6 +3,7 @@ import QualityUnfinishedGroups from './QualityUnfinishedGroups';
 import {qualityOperationLabels} from '@/utils/quality-operation-labels.mjs';
 import OutputRecordLinks from './OutputRecordLinks';
 import OutputDemandDetails from './OutputDemandDetails';
+import ChangeoverScrapReview from './ChangeoverScrapReview';
 import OutputAccounting, {type OutputAccountingState} from './OutputAccounting';
 import {useEffect,useRef,useState} from 'react';
 import {Dialog,Field,formatTime} from '@/components/ui';
@@ -60,6 +61,7 @@ export function OutputDetails({row,lang,props,view='quality'}:{row:Row;lang:Feat
  {row.accounting?.applied&&<details><summary>{lang==='ar'?'التصنيف المطبق محاسبياً':'Accounting classification applied'}</summary><Groups groups={row.accounting.applied.groups} row={row} lang={lang}/><p>{lang==='ar'?'هذا تصنيف محاسبي وليس إثباتاً للاستلام الفعلي.':'This is an accounting classification, not proof of physical receipt.'}</p></details>}
  <OutputRecordLinks props={props} record={{entry_id:row.entry_id,output_id:row.id,item_id:row.item_id}} omit={view}/>
  <OutputDemandDetails props={props} output={row.id}/>
+ {view==='quality'&&row.source?.scrap_kg!=null&&<ChangeoverScrapReview key={row.entry_id} props={props} entry={row.entry_id}/>}
  <p>{outputText(lang,'noStock')}</p>
  {!!row.history.length&&<details><summary>{outputText(lang,'history')}</summary>{row.history.map(e=><section key={e.revision}><p><bdi>{formatTime(e.at,lang,String(props.snapshot.factory?.timezone||'UTC'))}</bdi> · {e.actor_name||e.actor} · #{e.revision}</p><p dir="auto">{e.result.reason}</p>{e.result.groups&&<Groups groups={e.result.groups} row={row} lang={lang}/>}</section>)}</details>}
  </>}
@@ -142,6 +144,8 @@ export default function ManufacturedOutput(props:FeatureProps&{entry?:string;not
  {!focusEntry&&notifications&&rows.map(r=><article key={r.id}><strong><bdi>{r.item_code}</bdi> · {lang==='ar'?r.product_name_ar||r.product_name:r.product_name}</strong><p>{label('original')}: {outputTotal(r.recorded)} {outputUnit(lang,r.unit)}</p><Groups groups={r.recorded} row={r} lang={lang} showRelease={false}/>{r.quality&&<><p>{say('Finished quantity change','تغير الكمية المكتملة')}: <bdi>{decimalSubtract(outputTotal(r.quality.groups.filter(g=>!g.missing_operations.length)),outputTotal(r.recorded.filter(g=>!g.missing_operations.length)))} {outputUnit(lang,r.unit)}</bdi></p><Groups groups={r.quality.groups} row={r} lang={lang}/><p>{label('rejected')}: {r.quality.rejected} {outputUnit(lang,r.unit)}</p><p dir="auto">{r.quality.reason}</p></>}<button onClick={()=>{setSelected(r.id);setDetail(true);}}>{t('historyViewDetails')}</button></article>)}
  {row&&<div className="quality-inspection-summary"><strong>{lang==='ar'?row.product_name_ar||row.product_name:row.product_name}</strong><p><OrderReference reference={row.item_code || t('notAvailable')} item={row.item_id}/> · {row.line_name} · {row.shift_name}</p>{recordedSummary}
  {notifications?<><Groups groups={row.recorded} row={row} lang={lang} showRelease={false}/>{row.quality&&<><h4>{label('latest')}</h4><Groups groups={row.quality.groups} row={row} lang={lang}/><p>{label('rejected')}: {row.quality.rejected} {outputUnit(lang,row.unit)}</p><p dir="auto">{row.quality.reason}</p></>}<button disabled={!writeEnabled||!row.unread||busy} onClick={()=>row.notification_revision&&void command('ACKNOWLEDGE',{quality_revision:Number(row.notification_revision)})}>{label('read')}</button></>:<><Groups groups={row.quality?.groups||row.recorded} row={row} lang={lang} showRelease={false}/><div className="row-actions"><button className="primary" disabled={!writeEnabled||!row.can_inspect||busy||!ready||!!pending.current} onClick={()=>{modify();setApproveMode(true);setReason(say('Inspection matches the recorded result.','الفحص مطابق للنتيجة المسجلة.'));}}>{say('Approve as Recorded','اعتماد كما سُجل')}</button><button disabled={!writeEnabled||!row.can_inspect||busy||!ready||!!pending.current} onClick={modify}>{say('Modify inspection','تعديل الفحص')}</button></div>{!row.can_inspect&&<p role="status">{t('noPermission')}</p>}</>}
+ {!notifications&&row.source?.scrap_kg!=null&&!detail&&
+  <ChangeoverScrapReview key={row.entry_id} props={props} entry={row.entry_id}/>}
  </div>}
  {!notifications&&!rows.length&&readDone&&<p role="status">{say('No production records awaiting inspection. Use Production History for earlier decisions.','لا توجد سجلات إنتاج بانتظار الفحص. راجع سجل الإنتاج للقرارات السابقة.')}</p>}
  {!focusEntry&&<div><button disabled={!page||!!pending.current} onClick={()=>{setPage(p=>p-1);setSelected('');}}>{t('previous')}</button><button disabled={!more||!!pending.current} onClick={()=>{setPage(p=>p+1);setSelected('');}}>{t('next')}</button></div>}

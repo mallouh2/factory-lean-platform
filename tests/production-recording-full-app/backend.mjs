@@ -10,6 +10,7 @@ import {randomBytes,randomUUID,createHmac,timingSafeEqual} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {createLeanComparisonHandler} from '../../supabase/functions/lean-comparison/handler.mjs';
 import {createLossEstimateHandler} from '../../supabase/functions/save-production-loss-estimate/handler.mjs';
+import {createChangeoverEstimateHandler} from '../../supabase/functions/aps-changeover-estimate/handler.mjs';
 const runtimePath=process.argv[2];if(!runtimePath)throw Error('Explicit disposable runtime required');
 const config=JSON.parse(fs.readFileSync(runtimePath,'utf8').replace(/^\ufeff/,''));
 if(process.env.NODE_ENV==='production'||config.marker!=='FACTORY_LEAN_DISPOSABLE_LOOPBACK_ONLY'||config.databaseHost!=='127.0.0.1'||config.database!=='factory_lean_quality_local'||!path.resolve(config.root).startsWith(path.resolve(tmpdir())+path.sep))throw Error('Not a disposable local fixture');
@@ -62,14 +63,19 @@ const leanFunctions={
  '/functions/v1/save-production-loss-estimate':createLossEstimateHandler({
   url:backendOrigin,key,service:leanService,
   fetch:trustedTransport('persist_production_loss_estimate',"(a->>'factory')::uuid,(a->>'event')::uuid,(a->>'actor')::uuid,a->'estimate',(a->>'correction')::uuid")
+ }),
+ '/functions/v1/aps-changeover-estimate':createChangeoverEstimateHandler({
+  url:backendOrigin,key,service:leanService,
+  fetch:trustedTransport('aps_changeover_estimate_publish',"(a->>'p_factory')::uuid,(a->>'p_actor')::uuid,(a->>'p_context')::uuid,a->>'p_metric',(a->>'p_revision')::bigint,(a->>'p_request')::uuid,a->'p_evaluation'")
  })
 };
 async function rpc(name,args,raw,identity,isGet=false){
  // Mirror the existing public Data API exposure. SQL EXECUTE grants and the
  // original authenticated actor remain authoritative; never expose private RPCs.
- if(!metadata.has(name))metadata.set(name,JSON.parse(await sql(functionMetadata(name))));
- if(!metadata.get(name).length)throw Object.assign(Error('Public RPC execution not granted'),{status:403,code:'42501'});
- const signature=metadata.get(name).find(s=>Object.keys(args).every(k=>s.names?.includes(k)));if(!signature)throw Error('No matching original RPC signature: '+name);
+ const signatures=metadata.get(name)??JSON.parse(await sql(functionMetadata(name)));
+ if(!signatures.length)throw Object.assign(Error('Public RPC execution not granted'),{status:403,code:'42501'});
+ metadata.set(name,signatures);
+ const signature=signatures.find(s=>Object.keys(args).every(k=>s.names?.includes(k)));if(!signature)throw Error('No matching original RPC signature: '+name);
  if(isGet&&signature.volatility==='v')throw Object.assign(Error('Mutating RPC requires POST'),{status:405,code:'25006'});
  // PostgREST GET arguments are URL text, including serialized JSON arguments.
  if(isGet){args={...args};for(const k of Object.keys(args)){if(['json','jsonb'].includes(signature.types[signature.names.indexOf(k)]))args[k]=JSON.parse(args[k]);}raw=JSON.stringify(args);}

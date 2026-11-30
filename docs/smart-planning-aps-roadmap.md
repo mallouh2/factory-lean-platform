@@ -1,8 +1,8 @@
 # Smart Planning APS roadmap and acceptance criteria
 
-**29 November 2026 · Groups 1–7 and APS 1A–1B closed and owner-approved**
+**30 November 2026 · Groups 1–7 and APS 1A–1C owner-approved**
 
-The [Phase 0 specification](smart-planning-aps-phase-0.md) records the owner’s requirements. The [compatibility audit](smart-planning-aps-architecture.md) maps each area to implementation evidence, risks and owner decisions. [Phase 1A](aps-phase-1a-combined-order-foundation.md) and [Phase 1B](aps-phase-1b-combined-production.md) are complete. Next is specialized scientific research and technical design for **Phase 1C — Changeover Standards**, within the existing sequence. Implementation requires separate authorization.
+The [Phase 0 specification](smart-planning-aps-phase-0.md) records the owner’s requirements. The [compatibility audit](smart-planning-aps-architecture.md) maps each area to implementation evidence, risks and owner decisions. [Phase 1A](aps-phase-1a-combined-order-foundation.md) and [Phase 1B](aps-phase-1b-combined-production.md) are complete. The owner accepted **Phase 1C — Changeover Standards** and approved its pilot qualification policy. Phase 1D startup and restart standards are next under separate authorization. Begin with the scientific model record and an audit of confirmed startup and restart evidence.
 
 ## Existing roadmap dependencies
 
@@ -37,6 +37,8 @@ This sequence needs no automatic reordering. A dependency from a later phase can
 Phase 1B preserves the existing manual Min/Max replenishment suggestion and Warehouse confirmation. Under the future APS 3 policy, maximum stock is a ceiling. Replenishment recommendations require their own evidence and justification.
 
 The [master product roadmap](product-roadmap.md) and [Strategic Feature Register](strategic-feature-register.md) record future dependencies on APS setup standards, scheduling baselines, material projections, repair-driven replanning and Lean comparison. These associations remain provisional. Record data confidence and model evidence in the [Mathematical Model Register](mathematical-model-register.md) as individual models are authorized.
+
+The [Phase 1C acceptance record](aps-phase-1c-changeover-standards.md#final-owner-acceptance-and-pilot-registration), [scientific references](scientific-reference-register.md) and [independent calculations](aps-phase-1c-reference-calculations.md) document the implementation and verification. Numerical policy registration awaits the first verified transition context and prospective cutoffs. Controlled operational evidence supports the local workflow. Genuine plant validation remains pending. Advanced Planning and automatic adoption remain disabled. Phase 1D, the APS solver and full SMED retain their separate scope gates.
 
 ## Future objective: Production Bottleneck Detection and Throughput Improvement
 

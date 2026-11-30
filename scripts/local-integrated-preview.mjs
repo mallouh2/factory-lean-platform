@@ -35,14 +35,33 @@ const r=spawnSync(path.join(c.bin,'psql.exe'),['-X','-qAt','-h','127.0.0.1','-p'
 assert.equal(r.status,0,'Existing local database unavailable');verifyDatabase(c,JSON.parse(r.stdout));
 if(process.argv.includes('--preflight')){console.log('Canonical source, explicit local environment and existing database verified.');process.exit(0);}
 const adapterOnly=process.argv.includes('--adapter-only');
-for(const port of adapterOnly?[c.backendPort]:[c.backendPort,c.applicationPort])await new Promise((resolve,reject)=>{const server=createServer().once('error',reject).listen(port,'127.0.0.1',()=>server.close(resolve));});
+const learningOnly=process.argv.includes('--learning-worker-only');
+assert.ok(!adapterOnly||!learningOnly);
+for(const port of learningOnly?[]:adapterOnly?[c.backendPort]:[c.backendPort,c.applicationPort])await new Promise((resolve,reject)=>{const server=createServer().once('error',reject).listen(port,'127.0.0.1',()=>server.close(resolve));});
 const ownedFile=path.join(c.root,'owned-processes-current.json'),owned=JSON.parse(fs.readFileSync(ownedFile));
-for(const [label,args] of [
+const learningReady=spawnSync(path.join(c.bin,'psql.exe'),['-X','-qAt','-w','-h','127.0.0.1','-p',String(c.databasePort),'-U','quality_fixture',
+ '-d',c.database,'-v','ON_ERROR_STOP=1'],{input:"select to_regprocedure('public.aps_changeover_claim_jobs(integer)') is not null;",encoding:'utf8',env,windowsHide:true,timeout:10000});
+assert.equal(learningReady.status,0,'Could not verify the local learning worker prerequisite');
+const learningInstalled=learningReady.stdout.trim()==='t';
+if(learningOnly) assert.ok(learningInstalled,'The approved learning migration must be installed');
+const services=learningOnly?[]:[
  ['backend',[path.join(repo,'tests/production-recording-full-app/backend.mjs').replaceAll('\\','/'),runtimeFile]],
- ...adapterOnly?[]:[['application',[path.join(repo,'node_modules/next/dist/bin/next').replaceAll('\\','/'),'dev','--webpack','--hostname','127.0.0.1','--port',String(c.applicationPort)]]]]){
+ ...adapterOnly?[]:[['application',[path.join(repo,'node_modules/next/dist/bin/next').replaceAll('\\','/'),'dev','--webpack','--hostname','127.0.0.1','--port',String(c.applicationPort)]]]];
+if(learningInstalled&&!adapterOnly) {
+ let running=false;
+ if(Number.isInteger(owned.changeoverLearning)) {
+  const details=spawnSync('powershell.exe',['-NoProfile','-Command',
+   `(Get-CimInstance Win32_Process -Filter 'ProcessId = ${owned.changeoverLearning}').CommandLine`],{encoding:'utf8',windowsHide:true,timeout:10000});
+  assert.equal(details.status,0,'Could not verify the previous worker identity');
+  running=/local-aps-changeover-worker\.mjs/i.test(details.stdout)&&details.stdout.includes(runtimeFile);
+ }
+ if(!running) services.push(['changeoverLearning',[path.join(repo,'scripts/local-aps-changeover-worker.mjs'),runtimeFile,'--watch']]);
+}
+for(const [label,args] of services){
  const fd=fs.openSync(path.join(c.root,label+'-current.log'),'a');
  const child=spawn(process.execPath,args,{cwd:repo,env,windowsHide:true,detached:true,stdio:['ignore',fd,fd]});
  child.unref();fs.closeSync(fd);owned[label]=child.pid;
 }
 fs.writeFileSync(ownedFile,JSON.stringify(owned,null,2));
-console.log(`Canonical preview launched: http://127.0.0.1:${c.applicationPort}; existing DB and worker retained.`);
+console.log(learningOnly?`Canonical changeover worker PID ${owned.changeoverLearning}`:
+ `Canonical preview launched: http://127.0.0.1:${c.applicationPort}; existing DB and worker retained.`);

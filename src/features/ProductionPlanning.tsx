@@ -27,8 +27,9 @@ import type { MaintenanceRequest } from './maintenance-types';
 import { maintenanceKindCanBook } from '@/utils/maintenance-planning.mjs';
 import MaintenanceTimelineBlock from './MaintenanceTimelineBlock';
 import { useOperationalPlanningBoard } from './useOperationalPlanningBoard';
+import ChangeoverAdvisory,{PlanningChangeoverAdvice} from './ChangeoverAdvisory';
 import {
-  capableLines, deadlineStatus, durationMs, finishAfterWorkingMs, firstAvailable, freeGaps, lineCapacity,
+  capableCenters, capableLines, deadlineStatus, durationMs, finishAfterWorkingMs, firstAvailable, freeGaps, lineCapacity,
   isScheduled, panViewStart, workingCalendar, workingSegments, wheelViewStart,
   overlappingItems, planningBoardStatus, planningWarnings, previewPlacement,
   proposeSchedule, sortedLineSchedule, sortPlanningItems, zoomViewStart,
@@ -355,6 +356,12 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
   const selectedSchedule = selectedLine ? sortedLineSchedule(selectedLine, orders, centers, capabilities,
     editingId, calendar, zone, maintenance,editing?.product_id) : [];
   const selectedDuration: any = editing && selectedLine ? durationMs(editing, selectedLine, centers, capabilities) : null;
+  const basicSetupSeconds=editing&&selectedLine&&selectedDuration&&!selectedDuration.error&&
+    capableCenters(editing,selectedLine,centers,capabilities).every((center:Row)=>{
+      const setup=capabilities.find(capability=>String(capability.work_center_id)===String(center.id)&&
+        String(capability.product_id)===String(editing.product_id))?.setup_minutes;
+      return typeof setup==='number'||typeof setup==='string'&&setup.trim()!=='';
+    })?selectedDuration.setupMs/1000:null;
   const proposedStart = (() => { try { return start ? Date.parse(localDateTimeToUtc(start, zone)) : NaN; }
     catch { return NaN; } })();
   const manualScopeKnown=Boolean(Number.isFinite(proposedStart)&&selectedLine&&selectedDuration&&!selectedDuration.error&&availabilityVisible&&(!lineFilter||String(selectedLine.id)===lineFilter)&&proposedStart>=rangeStart&&finishAfterWorkingMs(proposedStart,selectedDuration.totalMs,calendar,zone)<=rangeEnd);
@@ -856,6 +863,8 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
       createPortal(<div id="planning-bar-tooltip" role="tooltip" className="planning-bar-tooltip" dir={lang==='ar'?'rtl':'ltr'} style={{left:barTip.left,top:barTip.top,width:barTip.width,maxHeight:`calc(100dvh - ${barTip.top}px - 8px)`}}><strong><bdi>{String(tipOrder.code)}</bdi></strong><DeliveryContext rows={fulfillment.data?.rows||[]} item={tipOrder.id} t={t} lang={lang} zone={zone}/><p>{localName(productOf(tipOrder),lang)} · {amountOf(tipOrder)}</p><p>{localName(lines.find(l=>l.id===tipOrder.line_id),lang)}</p><dl>{[[t('executionPlannedStart'),formatTime(tipOrder.start_time,lang,zone)],[t('executionPlannedFinish'),formatTime(tipOrder.expected_finish,lang,zone)],[t('planningTotalWorking'),Number.isFinite(Date.parse(String(tipOrder.expected_finish)))?formatDuration(Math.ceil((Date.parse(String(tipOrder.expected_finish))-Date.parse(String(tipOrder.start_time)))/60000),lang):t('planningUnknownFinish')],[t('status'),t(planningBoardStatus(tipOrder))]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></div>,document.body))}
     <p className="ops-page-subtitle">{t('planningOperationalSubtitle')}</p>
     <CombinedProductionPlanning snapshot={s} t={t} lang={lang} can={can} command={command}/>
+    {s.factory?.id&&can('orders','view')&&can('factory','view')&&can('lean','view')&&can('downtime','view')&&
+      <ChangeoverAdvisory factory={String(s.factory.id)} t={t} lang={lang}/>}
     <div className="planning-filters">
       <label>{t("line")} <select value={lineFilter} onChange={(event) => setLineFilter(event.target.value)}>
         <option value="">{t("all")}</option>{lines.filter((line) => !line.archived).map((line) =>
@@ -1205,6 +1214,10 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
           {proposal && !proposal.error && requestOf(editing)?.required_by && <span className={deadlineStatus(proposal.finish, requestOf(editing)?.required_by) === "planningLate"
             ? "planning-warning" : ""}>{t(deadlineStatus(proposal.finish, requestOf(editing)?.required_by))}</span>}
         </div>}
+        {s.factory?.id&&isScheduled(editing)&&can('factory','view')&&can('orders','view')&&
+          <PlanningChangeoverAdvice key={String(editing.id)} factory={String(s.factory.id)} item={String(editing.id)} line={lineId}
+            start={Number.isFinite(proposedStart)?new Date(proposedStart).toISOString():null}
+            baseline={basicSetupSeconds} t={t} lang={lang}/>}
         {(requestOf(editing)?.request_type === 'SALES_PRODUCTION' || fulfillment.data?.rows.some(row => row.item_id === String(editing.id) && row.sales_order_id)) &&
           <SalesPlanningGuidance factory={String(s.factory?.id)} item={String(editing.id)} fetchedAt={s.fetchedAt} proposal={proposal} t={t} lang={lang} zone={zone} validateSuggestion={candidate=>{
            const line=availableLines.find((l:Row)=>String(l.id)===candidate.line);if(!line||!maintenanceReady)return 'mpAvailabilityUnknown';

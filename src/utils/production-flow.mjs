@@ -16,6 +16,26 @@ export function formatDuration(minutes, locale = "en", signed = false) {
   if (rest || !parts.length) parts.push(`${digit(rest)} ${units[2]}`);
   return `${signed && total ? value < 0 ? "-" : "+" : ""}${parts.join(" ")}`;
 }
+
+/** Format decimal seconds for display without rounding a fractional remainder. */
+export function formatChangeoverDuration(seconds, locale = "en") {
+  const value = /^(\d+)(?:\.(\d+))?$/.exec(String(seconds));
+  if (!value) return null;
+  const whole = BigInt(value[1]);
+  const hours = whole / 3600n;
+  const minutes = whole / 60n % 60n;
+  const remainder = whole % 60n;
+  const fraction = (value[2] || "").replace(/0+$/, "");
+  const arabic = locale === "ar";
+  const localize = text => arabic ? text.replace(/[0-9.]/g, character =>
+    character === "." ? "٫" : "٠١٢٣٤٥٦٧٨٩"[Number(character)]) : text;
+  const parts = [];
+  if (hours) parts.push(localize(String(hours)) + (arabic ? " س" : " h"));
+  if (minutes) parts.push(localize(String(minutes)) + (arabic ? " د" : " min"));
+  if (remainder || fraction || !parts.length)
+    parts.push(localize(String(remainder) + (fraction ? "." + fraction : "")) + (arabic ? " ث" : " s"));
+  return parts.join(" ");
+}
 /** Saved rank first; immutable identity resolves legacy tied ranks, never state/read order. */
 export function machineSequence(a,b){
   const rank=c=>Number.isFinite(Number(c.position))?Number(c.position):0;
