@@ -8,6 +8,10 @@ Before implementation, verify the current Factory Lean workflow, research the pr
 
 The owner accepted [Phase 1C changeover standards and continuous learning](aps-phase-1c-changeover-standards.md#final-owner-acceptance-and-pilot-registration) on 30 November 2026. Phase 1C supplies versioned standards and timing evidence for FL-SF-05, and applies the provenance, evidence eligibility and uncertainty principles of FL-SF-12. All 18 strategic objectives retain their approved future status and separate implementation gates. Controlled verification and the approved pilot policy leave genuine plant validation pending.
 
+## APS Phase 1D and Phase 2 checkpoint
+
+Accepted startup/restart standards and finite-capacity scheduling supply controlled evidence for future FL-SF-01, FL-SF-03, FL-SF-05 and FL-SF-12 work. These foundations preserve prospective versus observed evidence, independent feasibility checking and explicit approval. They do not implement the 18 separate objectives or authorize Phase 3. Plant qualification, uncertainty inputs and solver scalability beyond the tested envelope stay open. [APS roadmap](smart-planning-aps-roadmap.md)
+
 ## A. Operations Research and decision support
 
 ### FL-SF-01 — What-If Analysis (priority)

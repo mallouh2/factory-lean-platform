@@ -27,9 +27,15 @@ Use one versioned record per future optimization capability. Link existing requi
 
 ## Evidence and reproducibility
 
+Build and integrate approved analytical modules continuously in the single canonical repository, database, preview and shared worker architecture. Reuse checked solvers as modular components of the real application. Use isolated tests and source-labelled fixtures for mathematical claims. Use temporary shadow evaluation in the canonical application for operational-data verification, with consistent snapshots, independent checking, permission controls and advisory output. Track detached, duplicate and demo paths and retire unnecessary duplication after parity is verified. Improve earlier phases when integration reveals a material gap, and document any changes to previously accepted behavior.
+
+Keep pending owner reviews, links, changes, decisions, acceptance and checkpoint requirements in the continuity handoff. Independent authorized integration may continue while visual review remains pending. Permanent migration application, optional activation, Git commits and pushes, deployments and hosted changes retain separate authorization. Experimental data remains protected by the same integrity and accounting rules.
+
 Apply **Progressive Configuration — Advanced Features Are Optional** and **Continuous Learning — Progressive Activation**. While planning influence is off, preserve existing workflows and safeguards. Eligible collection, analysis and qualification may continue under independent permissions, privacy and retention controls. Scope enabled use to eligible contexts and metrics. Apply these rules to future startup/restart, rates, forecasts, Maintenance estimates, Golden Run, bottleneck detection, delivery risk and SPC within their separate phase approvals.
 
 Treat data confidence as a requirement for each recommendation. Identify measured, manually entered, imported, estimated, missing and outdated inputs with their provenance and coverage. Test evidence sufficiency for the decision at hand and withhold unsupported claims of feasibility, optimality or savings. Keep mathematical checks, software verification and operational validation distinct.
+
+For scheduling, record the time and scrap basis separately from the authority to apply the result. A configured Basic allowance, including an explicit zero, is an assumption within its approved scope. Mandatory constraints require applicable evidence even with advanced influence off. Optional analytical gaps may limit the claim while leaving Basic Planning available. Pin the assumption, applicable interval, predecessor, configuration and policy revision in the checked input and revalidate them transactionally before a schedule write. Use the same hard constraints in the solver, independent checker and operational writer.
 
 - **Software verification** tests that code, interfaces, and operational controls behave as specified. **Mathematical verification** tests that the formulation and calculations express the intended rules and produce correct results for known cases. **Operational validation** tests whether those assumptions and predictions are credible for the factory and intended decision. Passing software tests, even on realistic fixtures, cannot establish operational validation. Report each level's evidence and limits individually. [Sargent, verification and validation of simulation models](https://www.tandfonline.com/doi/full/10.1057/jos.2012.20)
 - Use deterministic, reproducible calculations for critical operational decisions. Pin the as-of time, input and rule revisions, units and scaling, model and solver versions, configuration, search limits, and stable tie handling. Record seeds, worker settings, and other controls where relevant. Critical decision paths must replay under the documented runtime conditions. Identify exploratory solvers or configurations that cannot meet that standard. Compare stochastic simulations with documented seeds, independent replications and matched scenarios where appropriate. Treat simulation ranges as analytical evidence. [Law, Simulation Modeling and Analysis](https://www.mheducation.com/highered/product/simulation-modeling-and-analysis-law.html)
@@ -37,6 +43,10 @@ Treat data confidence as a requirement for each recommendation. Identify measure
 - AI may help interpret evidence or explain a verified result, with traceability back to the model output and sources. AI cannot invent inputs, missing observations, constraints, approvals, or results, substitute for a solver or checker, or authorize an action.
 
 ## Research principles and Factory Lean assumptions
+
+### Operational visual verification
+
+Use the [design system and project UI workflow](design/FACTORY_LEAN_DESIGN_SYSTEM.md#operational-component-catalog) for analytical interfaces. Review populated English desktop, Arabic RTL desktop and mobile rendering. Use Western digits and localized units. Show confidence, comparability and important limitations next to the result. When visualizing an Engineering planning assumption, distinguish its provenance from operational observation and statistical evidence. Review screenshots alongside software and mathematical tests.
 
 ### Database function verification
 

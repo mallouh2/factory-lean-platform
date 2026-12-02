@@ -22,12 +22,12 @@ test('signed variance retains direction and uses the same duration units',()=>{
   assert.equal(formatDuration(0,'en',true),'0 min');
   assert.equal(formatDuration(-1500,'en',true),'-1 d 1 h');
 });
-test('arabic durations use localized digits and compact Arabic units',()=>{
-  assert.equal(formatDuration(0,'ar'),'٠ د');
-  assert.equal(formatDuration(90,'ar'),'١ س ٣٠ د');
-  assert.equal(formatDuration(1500,'ar'),'١ ي ١ س');
-  assert.equal(formatDuration(-30,'ar',true),'-٣٠ د');
-  assert.ok(!/[0-9]/.test(formatDuration(185,'ar')));
+test('Arabic durations isolate Western digits and Arabic units',()=>{
+  assert.equal(formatDuration(0,'ar'),'\u20660 \u2067د\u2069\u2069');
+  assert.equal(formatDuration(90,'ar'),'\u20661 \u2067س\u2069 30 \u2067د\u2069\u2069');
+  assert.equal(formatDuration(1500,'ar'),'\u20661 \u2067ي\u2069 1 \u2067س\u2069\u2069');
+  assert.equal(formatDuration(-30,'ar',true),'\u2066-30 \u2067د\u2069\u2069');
+  assert.equal(formatDuration(185,'ar'),'\u20663 \u2067س\u2069 5 \u2067د\u2069\u2069');
 });
 test('impact combines duration, frequency and blocking; unknown production is not invented',()=>{const data=[{id:'a',reason_id:'long',started_at:'2026-09-16T08:00Z',ended_at:'2026-09-16T09:00Z',blocking_at_start:true},{id:'b',reason_id:'short',started_at:'2026-09-16T08:50Z',ended_at:'2026-09-16T09:00Z'}];const r=rankDowntime(data,'2026-09-16','2026-09-17',{},now);assert.equal(r[0].reason_id,'long');assert.equal(r[0].hasEstimate,false);});
 test('transferred intervals reduce estimated blocked production loss',()=>{const e={...stop,reason_id:'r',blocking_at_start:true,rate_at_start:60};const r=rankDowntime([e],'2026-09-16','2026-09-17',{},now,[{downtime_id:'stop',created_at:'2026-09-16T08:30Z'}]);assert.equal(r[0].lostUnits,30);});

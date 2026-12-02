@@ -10,6 +10,10 @@ Future platform-wide milestone after the current planned development phases. Rev
 - Record the affected users and tasks, evidence at realistic data volumes, and expected usability or operational benefit. Prioritize by that benefit and preserve approved rules, functionality, data integrity, permissions, and accounting.
 - Present prioritized findings and proposed redesigns for owner acceptance before implementing changes. See the [roadmap milestone](docs/smart-planning-aps-roadmap.md#visual-ux-audit--simplification).
 
+### Visual consistency and numerical formatting
+
+During the platform-wide audit, inventory older color and spacing overrides, Arabic-Indic digits or unisolated numeric text, duplicated KPI/timeline controls, density and nested overflow. Compare them against the [operational component catalog](docs/design/FACTORY_LEAN_DESIGN_SYSTEM.md#operational-component-catalog). The current APS changes apply the standard to the authorized surfaces. Review other pages with realistic data volumes, accessible legends and reduced motion before proposing replacements.
+
 ### Search audit
 
 | Surface | Current behavior and follow-up |

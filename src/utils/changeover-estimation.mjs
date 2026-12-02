@@ -43,13 +43,15 @@ export function summarizeChangeover(values, { confidence, assumptionsVerified = 
 export function qualifyChangeover({ observations, policy, review, asOf }) {
   if (!policy?.approved || !policy.epoch || !Number.isFinite(asOf)) return { state: 'learning', reason: 'policyRequired' };
   const { trainThrough, validateThrough, reviewDays, confidence, minTraining, minHoldout,
-    absoluteError, relativeError, relativeFloor, maxMae, maxBaselineDeterioration, coverageRisk, minCoverage } = policy;
+    absoluteError, relativeError, relativeFloor, maxMae, maxBaselineDeterioration, coverageRisk, minCoverage,
+    maxAbsoluteBias } = policy;
   if (![trainThrough, validateThrough].every(Number.isFinite) || trainThrough >= validateThrough || validateThrough > asOf
     || !Number.isInteger(reviewDays) || reviewDays < 1 || !Number.isInteger(minTraining) || minTraining < 2
     || !Number.isInteger(minHoldout) || minHoldout < 1 || !isMeasurement(absoluteError) || absoluteError === 0
     || !isMeasurement(maxMae) || !isMeasurement(maxBaselineDeterioration) || !isProbability(confidence)
     || (relativeError != null && (!isProbability(relativeError) || !Number.isFinite(relativeFloor) || relativeFloor <= 0))
-    || ((minCoverage != null || coverageRisk != null) && (!isProbability(minCoverage) || !isProbability(coverageRisk)))) {
+    || ((minCoverage != null || coverageRisk != null) && (!isProbability(minCoverage) || !isProbability(coverageRisk)))
+    || (maxAbsoluteBias != null && !isMeasurement(maxAbsoluteBias))) {
     return { state: 'learning', reason: 'policyIncomplete' };
   }
   if (review?.invalidated || (review?.epoch && review.epoch !== policy.epoch))
@@ -88,6 +90,11 @@ export function qualifyChangeover({ observations, policy, review, asOf }) {
   const baselineMae = averageError(point => point.baseline);
   if (mae > maxMae || mae > baselineMae + maxBaselineDeterioration)
     return {...report, mae, baselineMae, reason:'predictionError'};
+  if (maxAbsoluteBias != null) {
+    const bias = hold.reduce((sum, point) => sum + statistics.mean - point.value, 0) / hold.length;
+    if (Math.abs(bias) > maxAbsoluteBias) return {...report, mae, baselineMae, bias, reason:'predictionBias'};
+    report.bias = bias;
+  }
   const covered = hold.filter(point => point.value >= predictionInterval[0] && point.value <= predictionInterval[1]).length;
   const coverage = { covered, total:hold.length, lowerBound:null };
   if (minCoverage != null) {

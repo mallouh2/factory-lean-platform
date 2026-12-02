@@ -6,6 +6,7 @@ import {spawn} from 'node:child_process';
 import {setTimeout as wait} from 'node:timers/promises';
 import {databaseGuard,quote,verifyDatabase} from '../tests/production-recording-full-app/local-policy.mjs';
 import {processChangeoverJobs} from '../src/utils/changeover-worker.mjs';
+import {evaluateFrozenRestart} from '../src/utils/changeover-qualification.mjs';
 
 const file=process.argv[2];
 assert.ok(file,'Pass the canonical runtime JSON');
@@ -42,23 +43,43 @@ const value=body=>quote(JSON.stringify(body))+'::jsonb';
 let stopped=false;
 process.on('SIGINT',()=>{stopped=true;});
 process.on('SIGTERM',()=>{stopped=true;});
+const restartAvailable=await rpc("to_regprocedure('public.aps_restart_claim_learning_jobs(integer)') is not null");
+const restartQualificationAvailable=restartAvailable&&
+  await rpc("to_regprocedure('public.aps_restart_read_qualified_learning_job(uuid)') is not null");
+const restartPublicationAvailable=restartQualificationAvailable&&
+  await rpc("to_regprocedure('public.aps_restart_estimate_publish(uuid,uuid,uuid,uuid,jsonb)') is not null");
 async function run() {
-  return processChangeoverJobs({
-    claim:()=>rpc('public.aps_changeover_claim_jobs(4)'),
+  const changeover=await processChangeoverJobs({
+    claim:()=>rpc(`public.aps_changeover_claim_jobs(${restartAvailable?2:4})`),
     read:lease=>rpc(`public.aps_changeover_read_job(${quote(lease)})`),
     publish:(job,actor,revision,evaluation)=>rpc(`public.aps_changeover_estimate_publish(${quote(job.factory_id)},${quote(actor)},
       ${quote(job.context_id)},${quote(job.metric)},${quote(revision)},${quote(job.request_id)},${value(evaluation)})`),
     finish:(lease,result,retry)=>rpc(`public.aps_changeover_finish_job(${quote(lease)},${value(result)},${retry})`),
   });
+  if(!restartAvailable) return changeover;
+  const restart=await processChangeoverJobs({
+    claim:()=>rpc('public.aps_restart_claim_learning_jobs(2)'),
+    read:lease=>rpc(restartQualificationAvailable?
+      `public.aps_restart_read_qualified_learning_job(${quote(lease)})`:
+      `public.aps_restart_read_learning_job(${quote(lease)})`),
+    evidenceStatus:qualification=>({state:qualification.state}),
+    evaluate:qualification=>qualification.state==='current'?evaluateFrozenRestart(qualification):
+      {state:'learning',reason:qualification.state},
+    publish:restartPublicationAvailable?(job,_actor,protocol,evaluation)=>rpc(
+      `public.aps_restart_estimate_publish(${quote(job.factory_id)},${quote(protocol)},${quote(job.lease)},
+        ${quote(job.request_id)},${value(evaluation)})`):undefined,
+    finish:(lease,result,retry)=>rpc(`public.aps_restart_finish_learning_job(${quote(lease)},${value(result)},${retry})`),
+  });
+  return changeover+restart;
 }
-if(!process.argv.includes('--watch')) console.log(`APS changeover processed ${await run()} queued contexts.`);
+if(!process.argv.includes('--watch')) console.log(`APS learning processed ${await run()} queued contexts.`);
 else {
-  console.log('Canonical APS changeover worker ready. Claims are bounded to four jobs.');
+  console.log('Canonical APS learning worker ready. Claims are bounded to four jobs.');
   let idle=2000;
   while(!stopped) {
     try {
       const processed=await run();
-      if(processed) console.log(`Processed ${processed} changeover jobs.`);
+      if(processed) console.log(`Processed ${processed} learning jobs.`);
       idle=processed?2000:Math.min(30000,idle*2);
     }
     catch(error) { console.warn(`APS queue unavailable (${error.code??'transport'})`); idle=30000; }

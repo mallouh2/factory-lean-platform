@@ -2,8 +2,8 @@ import { summarizeChangeover } from './changeover-estimation.mjs';
 
 // FL-MM-APS1C-04/05. Only verified operational observations feed descriptive
 // statistics. A descriptive cohort alone cannot approve an estimate or policy.
-export function describeChangeoverEvidence({ observations, complete }) {
-  return Object.fromEntries(['time','scrap'].map(metric=>{
+export function describeChangeoverEvidence({ observations, complete }, metrics=['time','scrap']) {
+  return Object.fromEntries(metrics.map(metric=>{
     if (!complete) return [metric,{state:'incomplete'}];
     const reading = observations.filter(row=>row.metric===metric);
     const revised = reading.filter(row=>row.current===false);

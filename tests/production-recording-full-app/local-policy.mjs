@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import {tmpdir} from 'node:os';
 export const quote=s=>"'"+String(s).replaceAll("'","''")+"'";
-export function verifyRuntime(c,env,nodeEnv=process.env.NODE_ENV){
+export function verifyRuntime(c,env,nodeEnv=process.env.NODE_ENV,canonicalRoot){
  assert.notEqual(nodeEnv,'production');assert.equal(c.marker,'FACTORY_LEAN_DISPOSABLE_LOOPBACK_ONLY');
  assert.equal(c.databaseHost,'127.0.0.1');assert.equal(c.database,'factory_lean_quality_local');
- assert.ok(path.resolve(c.root).startsWith(path.resolve(tmpdir())+path.sep));
+ if(canonicalRoot)assert.equal(path.resolve(c.root),path.resolve(canonicalRoot));
+ else assert.ok(path.resolve(c.root).startsWith(path.resolve(tmpdir())+path.sep));
  for(const p of [c.databasePort,c.backendPort,c.applicationPort])assert.ok(Number.isInteger(p)&&p>1024&&p<65536);
  assert.equal(new Set([c.databasePort,c.backendPort,c.applicationPort]).size,3);
  assert.ok(!/https:\/\//.test(env));

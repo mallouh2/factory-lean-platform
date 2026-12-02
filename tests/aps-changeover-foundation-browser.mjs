@@ -26,7 +26,10 @@ const require = createRequire(import.meta.url);
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE_PATH ||
   'C:/Users/Temp/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const browser = await chromium.launch({channel:'msedge',headless:true});
-const screenshots = process.argv.includes('--screenshots') ? fs.mkdtempSync(path.join(os.tmpdir(),'factory-lean-phase1c-browser-')) : null;
+const restartOnly=process.argv.includes('--restart-ui');
+const restartInstalled=process.argv.includes('--restart-installed');
+const screenshots = process.argv.includes('--screenshots')
+  ? fs.mkdtempSync(path.join(os.tmpdir(),restartOnly?'factory-lean-restart-browser-':'factory-lean-phase1c-browser-')) : null;
 
 async function login(id) {
   const user = accounts.find(account=>account.id===id);
@@ -215,6 +218,120 @@ async function checkGovernancePrecision(page,viewer,defaults,line,live=null) {
   }
   console.log(live?'PASS live qualification, evaluator, governance and disabled Planning advisory in English desktop and Arabic RTL mobile. Context navigation and the populated partial-advice browser case were controlled.'
     :'PASS live governance 404/403 and controlled exact decimal/policy revision display in English desktop and Arabic RTL mobile.');
+}
+
+if(restartOnly) {
+  try {
+    const page=await login(config.context.owner);
+    await page.locator('.lean-overview').waitFor();
+    if(await page.locator('html').getAttribute('lang')==='ar') await page.getByRole('button',{name:'English',exact:true}).click();
+    const settings=await openSettings(page,en);
+    const line=await settings.getByLabel(en.changeoverPilotLine).locator('option',{hasText:'APS 1B Demo · Extrusion'}).getAttribute('value');
+    const setup=page.locator('details').filter({has:page.locator('summary').getByText(en.changeoverVerifyConfiguration,{exact:true})}).last();
+    await setup.locator('summary').click();
+    const choice=setup.getByLabel(en.productionOrder).locator('option',{hasText:restartInstalled?'PO-0001205':'PO-0000493'});
+    await choice.waitFor({state:'attached'});
+    const item=await choice.getAttribute('value');
+    assert.ok(line&&item);
+    const shared=base+'/api/aps-changeover/estimate?'+new URLSearchParams({factory:config.context.factory,item});
+    const withRestart=shared+'&'+new URLSearchParams({restart:'1',line,start:'2026-12-02T10:00:00.000Z'});
+    const ordinary=await page.request.get(shared);
+    const optional=await page.request.get(withRestart);
+    assert.equal(ordinary.status(),200);
+    assert.equal(optional.status(),200);
+    const real=await ordinary.json();
+    assert.equal(real.available,true);
+    const body=await optional.json();
+    if(restartInstalled){
+      assert.equal(body.restart.state,'verifiedFutureContextRequired',JSON.stringify(body));
+      assert.equal(body.restart.proposed,true);
+      assert.equal(body.restart.capacitySource,'basic');
+      assert.deepEqual(body.restart.metrics,{});
+      assert.deepEqual(body.advisory,real.advisory);
+      const configResponse=await page.request.get(base+'/api/aps-changeover/configuration?'+
+        new URLSearchParams({factory:config.context.factory,item}));
+      const {configuration}=await configResponse.json();
+      const exact=await page.request.get(shared+'&'+new URLSearchParams({
+        restart:'1',line:configuration.plan.line,start:new Date(configuration.plan.start).toISOString(),
+        revision:String(configuration.plan.revision),
+      }));
+      assert.equal(exact.status(),200);
+      const active=await exact.json();
+      assert.equal(active.restart.state,'confirmedStartup',JSON.stringify(active));
+      assert.equal(active.restart.capacitySource,'basic');
+      await page.goto(base+'/?view=planning');
+      await page.locator(`.planning-work-table [data-item-id="${item}"] button.planning-table-select`).click();
+      const drawer=page.getByRole('dialog');
+      const panel=drawer.getByRole('region',{name:en.restartPlanningTitle});
+      await panel.getByText(en.restartStartupObserved,{exact:true}).waitFor();
+      await panel.getByText(en.changeoverBasicInUse,{exact:false}).waitFor();
+      assert.equal(await panel.getByText(en.changeoverValueUnknown,{exact:true}).count(),3);
+    } else assert.deepEqual(body,real);
+    const anonymous=await browser.newContext();
+    assert.equal((await anonymous.request.get(withRestart)).status(),401);
+    await anonymous.close();
+    console.log(restartInstalled?
+      'PASS actual installed browser-to-database restart advice from the Planning drawer, confirmed startup, proposed gap fallback and unauthorized denial.':
+      'PASS browser-to-database Changeover advice and safe omission of the unapplied restart reader.');
+
+    for(const [lang,width,labels] of [['en',1440,en],['ar',1440,ar],['ar',390,ar]]){
+      await page.setViewportSize({width,height:900});
+      await page.goto(base+'/aps-changeover-demo?view=restart&lang='+lang);
+      const region=page.getByRole('region',{name:labels.restartPlanningTitle});
+      await region.waitFor();
+      const menu=page.getByLabel(labels.changeoverDemoCase);
+      await region.getByText(labels.restartStartupObserved,{exact:true}).waitFor();
+      const cases=[[1,labels.restartObserved],[2,labels.restartMaintenanceHold],[3,labels.restartPhysicalStopOpen],
+        [4,labels.restartObserved],[5,labels.restartContinuous],[6,labels.restartObserved],[7,labels.restartObserved],
+        [8,labels.restartObserved],[9,labels.restartEvidenceIncomplete],[10,labels.restartObserved]];
+      for(const [value,label] of cases){
+        await menu.selectOption(String(value));
+        await region.getByText(label,{exact:true}).waitFor();
+      }
+      await region.getByText(labels.restartTimeConflict,{exact:true}).waitFor();
+      await region.getByText('0.1250001',{exact:false}).waitFor();
+      await menu.selectOption('8');
+      assert.ok((await region.getByRole('definition').last().innerText()).includes('0'));
+      assert.equal(await region.getByText(labels.changeoverValueUnknown,{exact:true}).count(),2);
+      await region.locator('summary').focus();
+      await page.keyboard.press('Enter');
+      await region.getByText(labels.restartCapacityScope,{exact:true}).waitFor();
+      assert.equal(await page.getByRole('main').getAttribute('dir'),lang==='ar'?'rtl':'ltr');
+      assert.ok(await region.evaluate(element=>element.scrollWidth<=element.clientWidth+1),'Restart panel overflows');
+      if(screenshots) await region.screenshot({path:path.join(screenshots,`restart-${lang}-${width}.png`)});
+      await menu.selectOption('6');
+      const timeline=page.locator('.fl-timeline');
+      await timeline.getByText(labels.restartUniqueOccupancy,{exact:true}).waitFor();
+      await timeline.getByText(/12 \+ 9 − 7 = /).waitFor();
+      await timeline.getByRole('button',{name:new RegExp(labels.restartSharedOccupancy)}).focus();
+      assert.equal(await timeline.locator('.fl-timeline-bar').count(),3);
+      const widths=await timeline.locator('.fl-timeline-bar').evaluateAll(nodes=>nodes.map(el=>parseFloat(el.style.inlineSize)));
+      assert.ok([720,540,420].every((seconds,index)=>Math.abs(widths[index]-seconds/840*100)<0.001));
+      const expectedUnits=lang==='ar'?'دقيقة':'minutes';
+      assert.ok((await timeline.locator('.restart-occupancy-total').innerText()).includes(expectedUnits));
+      assert.ok((await timeline.locator('.fl-timeline-detail').innerText()).includes('7'));
+      const values=await region.locator('.fl-operational-value[data-unknown="false"]').evaluateAll(nodes=>
+        nodes.map(el=>[el.dir,el.textContent,getComputedStyle(el).fontSize]));
+      assert.ok(values.every(([dir,text,size])=>dir==='ltr'&&!/[٠-٩۰-۹]/u.test(text)&&parseFloat(size)>=20));
+      if(screenshots) await page.locator('.changeover-demo-panel').screenshot({path:path.join(screenshots,`overlap-${lang}-${width}.png`)});
+      await page.goto(base+'/aps-changeover-demo?view=restart&case=lifecycle&lang='+lang);
+      await page.getByText(labels.restartWalkthroughEvidenceNote,{exact:true}).waitFor();
+      await menu.selectOption({label:labels.restartWalkthroughReady});
+      await page.getByText(labels.restartWalkthroughReadyNote,{exact:true}).waitFor();
+      assert.equal(await region.getByText(labels.restartReadyForReview,{exact:true}).count(),3);
+      await menu.selectOption({label:labels.restartWalkthroughAdoption});
+      await region.getByText('0.1250001',{exact:false}).waitFor();
+      assert.equal(await region.getByText(labels.changeoverValueUnknown,{exact:true}).count(),2);
+      await menu.selectOption({label:labels.restartWalkthroughCorrection});
+      await page.getByText(labels.restartWalkthroughCorrectionNote,{exact:true}).waitFor();
+      assert.equal(await region.getByText(labels.changeoverValueUnknown,{exact:true}).count(),3);
+    }
+    console.log('PASS isolated restart cases and lifecycle walkthrough in English desktop, Arabic RTL desktop/mobile, keyboard details, explicit zero and correction fallback.');
+  } finally {
+    await browser.close();
+  }
+  if(screenshots) console.log(screenshots);
+  process.exit(0);
 }
 
 try {

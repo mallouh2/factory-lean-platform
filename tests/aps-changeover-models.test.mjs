@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { qualifyChangeover, summarizeChangeover } from '../src/utils/changeover-estimation.mjs';
-import { observedChangeoverScrap, observedChangeoverTime, plannedParallelChangeover, resolveChangeover } from '../src/utils/changeover-resolution.mjs';
+import { observedChangeoverScrap, observedChangeoverTime, plannedParallelChangeover, resolveChangeover,
+  restartPlanOccupancy } from '../src/utils/changeover-resolution.mjs';
 import { automaticChangeoverDecision, changeoverCoverage, resolveAdvisoryChangeover } from '../src/utils/changeover-activation.mjs';
 import { deriveChangeoverEvidence } from '../src/utils/changeover-evidence.mjs';
 import { describeChangeoverEvidence } from '../src/utils/changeover-learning.mjs';
+import { evaluateFrozenRestart } from '../src/utils/changeover-qualification.mjs';
 
 test('FL-MM-APS1C-04 matches independent NumPy/SciPy full-precision reference values',()=>{
   const result=summarizeChangeover([45,47,49,51,53],{confidence:.95,assumptionsVerified:true});
@@ -101,6 +103,71 @@ test('qualification uses chronological, disjoint evidence, independent reference
   assert.equal(qualifyChangeover({observations,policy,review:{...review,assumptionsVerified:false},asOf:22*day}).state,'learning');
   const malformed=observations.map((point,index)=>index===0?{...point,id:null}:point);
   assert.equal(qualifyChangeover({observations:malformed,policy,review,asOf:22*day}).reason,'invalidEvidence');
+});
+
+test('restart qualification reuses the same exact split and rejects bias independently by metric',()=>{
+  // Numerical reference only. These controlled arrays never enter a queue or plant record.
+  for(const [metric,scale] of [['elapsed_to_stability',1],['line_blocked',1],['scrap',0.01]]) {
+    const date=day=>`2026-11-${String(day).padStart(2,'0')}T00:00:00.000001+00:00`;
+    const protocol={metric,revision:'controlled',model_version:'FL-MM-APS1D-06@0.1',policy_version:'1',
+      baseline:String(14*scale),frozen_at:date(10),train_through:date(10),validate_through:date(21),review_days:5};
+    const policy={metric,version:'1',epoch:'controlled',confidence:.95,min_training:5,min_holdout:5,
+      absolute_error:3*scale,maximum_mae:1*scale,maximum_absolute_bias:.6*scale,
+      maximum_baseline_deterioration:0,coverage_risk:.1,minimum_coverage:.6};
+    const observations=[8,9,10,11,12,...Array(5).fill(10.5)].map((value,index)=>({
+      id:String(index),revision:'1',block:String(index),eligible:true,value:String(value*scale),
+      observed_at:date(index<5?index+5:index+6),recorded_at:date(index<5?index+5:index+6),
+    }));
+    // One microsecond after the frozen boundary is later validation evidence.
+    observations[5].observed_at='2026-11-10T00:00:00.000002+00:00';
+    const snapshot={metric,revision:protocol.revision,observations,sealed_at:date(22),review:{
+      assumptions_verified:true,precision_verified:true,holdout_trials_independent:true,
+    }};
+    const qualified=evaluateFrozenRestart({protocol,policy,snapshot});
+    assert.equal(qualified.state,'qualified');
+    assert.equal(qualified.statistics.n,5);
+    assert.equal(qualified.coverage.total,5);
+    assert.ok(Math.abs(qualified.bias+.5*scale)<1e-9);
+    assert.equal(evaluateFrozenRestart({protocol,policy:{...policy,maximum_absolute_bias:.4*scale},snapshot}).reason,
+      'predictionBias');
+    const overlapping=observations.map((point,index)=>index===5?{...point,block:observations[0].block}:point);
+    assert.equal(evaluateFrozenRestart({protocol,policy,snapshot:{...snapshot,observations:overlapping}}).reason,
+      'inadequateIndependentEvidence');
+    assert.equal(evaluateFrozenRestart({protocol,policy,snapshot:{...snapshot,metric:'wrong'}}).reason,
+      'qualificationSnapshotRequired');
+  }
+});
+
+test('controlled restart review preserves the baseline, partial activation and combined occupancy',()=>{
+  const micros=1_000_000;
+  const occupancy={enabled:true,equivalentCoverage:true,timingConflict:false,basicMicros:160*micros,
+    // Maintenance [0,30], restart [25,85], changeover [75,120],
+    // and downtime [10,20] already covered by maintenance. The later ramp is productive.
+    intervals:[[0,30],[25,85],[75,120],[10,20]].map(interval=>interval.map(value=>value*micros))};
+  assert.deepEqual(restartPlanOccupancy(occupancy),{micros:120*micros,source:'verifiedUnion'});
+  for(const condition of [{enabled:false},{equivalentCoverage:false},{timingConflict:true}]) {
+    assert.deepEqual(restartPlanOccupancy({...occupancy,...condition}),{micros:160*micros,source:'basic'});
+  }
+  assert.deepEqual(restartPlanOccupancy({...occupancy,timingConflict:true,basicMicros:null}),{micros:null,source:'basic'});
+
+  // Exercise the common auto-adoption decision in a controlled, in-memory case.
+  // The database independently requires genuine, current sealed evidence.
+  const settings={factory:'controlled',mode:'automatic',enabled:false,automaticOptIn:false,
+    epoch:'controlled',policyVersion:1,metrics:['scrap']};
+  const policy={approved:true,version:1};
+  const candidate={state:'qualified',metric:'scrap',policyVersion:1,context:'controlled',
+    modelVersion:'FL-MM-APS1D-06@0.1',validationCutoff:'held-out',evidence:[{id:'controlled-1',revision:1}],
+    fullCoverage:true,epoch:'controlled',evidenceStatus:'current'};
+  assert.equal(automaticChangeoverDecision({settings,policy,candidate}).reason,'notEnabled');
+  const activeSettings={...settings,enabled:true,automaticOptIn:true};
+  const published=automaticChangeoverDecision({settings:activeSettings,policy,candidate});
+  assert.equal(published.action,'publish');
+  assert.equal(automaticChangeoverDecision({settings:activeSettings,policy,candidate,previous:published}).action,'replay');
+  assert.equal(automaticChangeoverDecision({settings:activeSettings,policy,candidate:{...candidate,metric:'line_blocked'}}).reason,
+    'notQualified');
+  assert.equal(automaticChangeoverDecision({settings:activeSettings,policy,candidate:{...candidate,evidenceStatus:'corrected'}}).reason,
+    'reassessmentRequired');
+  assert.equal(automaticChangeoverDecision({settings:activeSettings,policy,candidate,standard:true}).reason,'protectedStandard');
 });
 
 test('partial activation never adds legacy time, preserves mandatory blockers and independent metric coverage',()=>{

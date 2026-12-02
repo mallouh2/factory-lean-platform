@@ -108,7 +108,10 @@ const verifyRecipeProjection = process.argv.includes('--recipe-projection');
 const trialReaderFix = process.argv.includes('--trial-reader-fix');
 const trialMeasuredScrap = process.argv.includes('--trial-measured-scrap');
 const installedMeasuredScrap = process.argv.includes('--measured-scrap');
-const measureScrap = trialMeasuredScrap || installedMeasuredScrap;
+const sharedDraft = process.argv.includes('--shared-scrap-draft');
+const sharedInstalled = process.argv.includes('--shared-scrap-installed');
+const sharedScrap = sharedDraft || sharedInstalled;
+const measureScrap = trialMeasuredScrap || installedMeasuredScrap || sharedScrap;
 let trialSql = '';
 if (trialReaderFix) {
   assert.ok(verifyReaders);
@@ -120,6 +123,11 @@ if (trialMeasuredScrap) {
   assert.ok(verifyReaders && !trialReaderFix);
   const bytes=fs.readFileSync(path.join(import.meta.dirname,'../supabase/migrations/20261129110047_aps_phase_1c_measured_scrap.sql'));
   assert.equal(createHash('sha256').update(bytes).digest('hex'),'e74f70cb31bbe558f35aea7d89bee871d42f551bd6e9e18d0d83c954128b5bd6');
+  trialSql=bytes.toString('utf8').replace(/^begin;\s*/i,'').replace(/commit;\s*$/i,'');
+}
+if (sharedDraft) {
+  assert.ok(verifyLearning && !trialReaderFix && !trialMeasuredScrap);
+  const bytes=fs.readFileSync(path.join(import.meta.dirname,'../supabase/migrations/20261130202125_aps_phase_1d_shared_scrap_attribution.sql'));
   trialSql=bytes.toString('utf8').replace(/^begin;\s*/i,'').replace(/commit;\s*$/i,'');
 }
 function checkDraftRecipeProjection() {
@@ -201,6 +209,70 @@ const stockEvidence=`(select md5(jsonb_build_array(
   (select coalesce(jsonb_agg(to_jsonb(p) order by to_jsonb(p)::text),'[]') from private.production_stock_consumption p where p.factory_id=${f}),
   (select coalesce(jsonb_agg(to_jsonb(p) order by to_jsonb(p)::text),'[]') from public.inventory_transactions p where p.factory_id=${f})
 )::text))`;
+const sharedReference='controlled-running-ticket';
+const sharedReview=({ref=sharedReference,rev=0,req=quote(randomUUID()),kg='1.5000001',site=f}={})=>
+  `public.aps_review_scrap_portion(${site},${scrapEntry},${quote(ref)},'running',null,${rev},${req},
+    ${kg},${kg==='null'?'null':'0.0000001'},'Separately observed controlled running portion')`;
+const sharedC1=({ref='controlled-changeover-ticket',rev=0,kg='2.4999999',regular='0'}={})=>
+  `public.aps_changeover_capture_scrap(${f},${q('occurrence')},${quote(randomUUID())},${rev},${scrapEntry},${q('first')},
+    ${quote(ref)},${kg},0.0000001,true,0,${regular},true,'Controlled changeover portion')`;
+const sharedRead=`public.aps_scrap_posting_read(${f},${scrapEntry})`;
+const sharedScrapSeed=`
+  reset role;
+  insert into public.production_entries(id,factory_id,order_id,line_id,produced,good_quantity,scrap_quantity,effective_good,effective_scrap,
+    original_scrap_kg,effective_scrap_kg,original_startup_kg,effective_startup_kg,created_by)
+  values(${scrapEntry},${f},${quote(fixture.item)},${q('line')},0,0,0,0,0,5,5,1,1,${actor});
+  do $$begin perform set_config('aps.fixture_stock',${stockEvidence},true);end$$;
+  ${as(owner)}`;
+function sharedScrapGate(){
+  const key=quote(randomUUID());
+  const readC1=`public.aps_changeover_scrap_read(${f},${q('occurrence')})`;
+  return `${sharedScrapSeed}
+    ${reject(sharedReview({site:quote(fixture.foreign)}),'42501')}
+    do $$begin
+      if ${sharedRead}->>'startupKg'<>'1' or ${sharedRead}->>'unclassifiedKg'<>'4' then
+        raise exception 'Existing startup allocation was counted incorrectly'; end if;
+      perform ${sharedReview({req:key})};
+      if ${sharedReview({req:key})}->>'replay'<>'true' then raise exception 'Expected idempotent replay'; end if;
+    end$$;
+    ${reject(sharedReview({req:key,kg:'1.5'}),'40001')}
+    ${reject(sharedC1({kg:'2.5'}),'22023')}
+    ${reject(sharedC1({ref:sharedReference,kg:'1'}),'23505')}
+    ${reject(sharedC1({kg:'1',regular:'0.01'}),'22023')}
+    do $$begin
+      perform ${sharedC1()};
+      if (${sharedRead}->>'unclassifiedKg')::numeric is distinct from 0
+        or (${readC1}->>'unclassified_kg')::numeric is distinct from 0
+        or (${readC1}->>'original_unclassified_kg')::numeric is distinct from 1.5000001 then
+        raise exception 'Shared Phase 1C and Phase 1D boundary did not close exactly'; end if;
+    end$$;
+    ${reject(sharedReview({ref:'another-ticket',kg:'0.0000001'}),'22023')}
+    ${reject(sharedReview({ref:'CONTROLLED-CHANGEOVER-TICKET',kg:'0'}),'23505')}
+    ${reject(sharedReview(),'40001')}
+    do $$declare s jsonb;begin
+      perform ${sharedReview({ref:'unknown-ticket',kg:'null'})};
+      perform ${sharedReview({ref:'zero-ticket',kg:'0'})};
+      s:=${sharedRead};
+      if not exists(select from jsonb_array_elements(s->'portions') p where p->>'reference'='zero-ticket' and p->>'state'='measured' and p->>'kg'='0')
+        or not exists(select from jsonb_array_elements(s->'portions') p where p->>'reference'='unknown-ticket' and p->>'state'='unknown' and p->>'kg' is null)
+        then raise exception 'Measured zero and unknown must remain distinct';end if;
+    end$$;
+    reset role;${as(viewer)}
+    ${reject(sharedReview(),'42501')}
+    reset role;
+    do $$begin if ${stockEvidence} is distinct from current_setting('aps.fixture_stock') then
+      raise exception 'Shared review changed physical accounting'; end if; end$$;
+    update public.production_entries set effective_scrap_kg=4 where id=${scrapEntry};
+    ${as(owner)}
+    do $$begin
+      if ${sharedRead}->>'state' is distinct from 'reassessment' or ${sharedRead}->>'unclassifiedKg' is not null
+        or ${readC1}->>'state' is distinct from 'reassessment' then
+        raise exception 'Correction did not withhold the stale quantities';end if;
+      perform ${sharedReview({rev:1,kg:'null'})};
+      if (${sharedRead}->>'unclassifiedKg')::numeric is distinct from 0.5000001 then
+        raise exception 'Withdrawing stale analysis did not restore the shared remainder';end if;
+    end$$;`;
+}
 function measuredScrapGate() {
   const retry=quote(randomUUID());
   const save=({r=retry,n=0,kg=1.125,full=true,site=f,source=q('first'),separate=true}={})=>
@@ -288,7 +360,7 @@ const output = await checked(`${start}${trialSql}${seed}${verifyRecipeProjection
   ${reject(call({request:randomUUID(),occurrence:randomUUID()}),'23505')}
   ${reject(call({request:randomUUID()}),'40001')}
   ${learnerCheck}
-  ${measureScrap?measuredScrapGate():''}
+  ${sharedScrap?sharedScrapGate():measureScrap?measuredScrapGate():''}
   ${verifyReaders?`do $$begin if ${contextRead}#>>'{capture,occurrence}' is distinct from ${q('occurrence')} then
     raise exception 'Captured context was not linked to its source event';end if;end$$;`:''}
   select ${read()};
@@ -327,7 +399,7 @@ assert.equal(JSON.parse(corrected).revision,2);
 assert.equal(JSON.parse(corrected).value,null);
 assert.equal(JSON.parse(correctedRead).seconds,null);
 assert.equal(count,'2');
-assert.equal(scrapCount,measureScrap?'4':'0');
+assert.equal(scrapCount,sharedScrap?'1':measureScrap?'4':'0');
 
 async function waitUntil(check) {
   for(let attempt=0;attempt<90;attempt++) {
@@ -365,7 +437,39 @@ const [unchanged] = await checked(`${start}
     and not exists(select from public.downtime_events where id in (${q('first')},${q('second')}));
   rollback;`);
 assert.equal(unchanged,'t');
-if (measureScrap) {
+if (sharedDraft) {
+  const holder=connect('aps-shared-scrap-phase-1d');
+  const name='aps-shared-phase-1c-'+randomUUID();
+  holder.proc.stdin.write(`${start}${trialSql}${seed}${as(owner)}${settings}select ${call()};
+    ${sharedScrapSeed}select ${sharedReview()};select 'SHARED_REVIEW_HELD';\n`);
+  let contender;
+  try {
+    await Promise.race([waitUntil(()=>holder.output().includes('SHARED_REVIEW_HELD')),holder.result.then(result=>{throw new Error(result.stderr);})]);
+    contender=connect(name);
+    contender.proc.stdin.end(`${start}${as(owner)}select ${sharedC1({kg:'2.5'})};rollback;`);
+    await waitUntil(async()=>{
+      const [wait]=await checked(`select exists(select from pg_stat_activity waiter join pg_stat_activity holder
+        on holder.pid=any(pg_blocking_pids(waiter.pid)) where waiter.application_name=${quote(name)}
+          and holder.application_name='aps-shared-scrap-phase-1d');`);
+      return wait==='t';
+    });
+    holder.proc.stdin.end('rollback;');
+    const [completed,rejected]=await Promise.all([holder.result,contender.result]);
+    assert.equal(completed.code,0,completed.stderr);
+    assert.notEqual(rejected.code,0);
+    assert.match(rejected.stderr,/22023: aps_changeover_scrap_context_missing/);
+  } finally {
+    if(!holder.proc.stdin.writableEnded)holder.proc.stdin.end('rollback;');
+    await holder.result;
+    if(contender)await contender.result;
+  }
+  const [clean]=await checked(`${start}
+    select to_regclass('private.aps_scrap_portion_reviews') is null
+      and not exists(select from public.production_entries where id=${scrapEntry});
+    rollback;`);
+  assert.equal(clean,'t');
+  console.log('PASS Phase 1D running review and Phase 1C changeover share the exact posting budget, identities, and factory lock. Populated trial and both sessions rolled back.');
+} else if (measureScrap&&!sharedInstalled) {
   const holder=connect('aps-changeover-scrap-holder');
   holder.proc.stdin.write(`${start}${trialSql}${seed}${as(owner)}${settings}select ${call()};${measuredScrapGate()}
     select 'SCRAP_HELD';\n`);
@@ -400,4 +504,5 @@ console.log('PASS exact 2.125-second union, run and recipe identity, single-sour
 if (verifyLearning) console.log('PASS directed learning provenance and stale source status with Planning disabled.');
 if (verifyReaders) console.log('PASS contextual source discovery with actual run and candidate recipe identities.');
 if (verifyRecipeProjection) console.log('PASS exact SELECT from the corrective draft for candidate and pinned recipe revisions. No function was installed or replaced.');
-if (measureScrap) console.log('PASS measured Quality attribution, exact partition, unknown and zero, request replay, stale revision, corrections, role isolation, unchanged accounting and independent learning. Fixtures rolled back.');
+if (sharedInstalled) console.log('PASS installed shared posting budget, measurement identity, known zero, unknown and correction reassessment. All fixtures rolled back.');
+if (measureScrap&&!sharedScrap) console.log('PASS measured Quality attribution, exact partition, unknown and zero, request replay, stale revision, corrections, role isolation, unchanged accounting and independent learning. Fixtures rolled back.');

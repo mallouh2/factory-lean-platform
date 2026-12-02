@@ -11,8 +11,8 @@ function timestampMicros(input) {
 
 // Only the mathematical model receives binary floating-point approximations. The
 // frozen physical values, units and evidence references stay exact and unchanged.
-export function evaluateFrozenChangeover({protocol,policy,snapshot}) {
-  if(!snapshot || protocol.model_version!=='FL-MM-APS1C-05@0.1' || policy.version!==protocol.policy_version
+function evaluateFrozen({protocol,policy,snapshot}, model, restart) {
+  if(!snapshot || protocol.model_version!==model || policy.version!==protocol.policy_version
     || policy.metric!==protocol.metric || snapshot.metric!==protocol.metric || snapshot.revision!==protocol.revision)
     return {state:'learning',reason:'qualificationSnapshotRequired'};
   const origin=timestampMicros(protocol.train_through);
@@ -26,7 +26,7 @@ export function evaluateFrozenChangeover({protocol,policy,snapshot}) {
   const validateThrough=time(protocol.validate_through);
   const optional=value=>value==null?null:Number(value);
   const observations=snapshot.observations.filter(row=>row.eligible).map(row=>({
-    id:row.id,revision:row.revision,eligible:true,epoch:policy.epoch,block:row.block,
+    id:row.id,revision:restart?Number(row.revision):row.revision,eligible:true,epoch:policy.epoch,block:row.block,
     observedAt:time(row.observed_at),recordedAt:time(row.recorded_at),value:Number(row.value),
     baseline:Number(protocol.baseline),baselineAsOf,
   }));
@@ -36,10 +36,14 @@ export function evaluateFrozenChangeover({protocol,policy,snapshot}) {
     relativeError:optional(policy.relative_error),relativeFloor:optional(policy.relative_floor),
     maxMae:Number(policy.maximum_mae),maxBaselineDeterioration:Number(policy.maximum_baseline_deterioration),
     coverageRisk:optional(policy.coverage_risk),minCoverage:optional(policy.minimum_coverage),
+    maxAbsoluteBias:restart?optional(policy.maximum_absolute_bias):null,
   },review:{epoch:policy.epoch,reviewedAt:asOf,assumptionsVerified:snapshot.review.assumptions_verified,
     precisionVerified:snapshot.review.precision_verified,holdoutTrialsIndependent:snapshot.review.holdout_trials_independent}});
   return result.nextReviewAt==null?result:{...result,nextReviewAt:Number(origin)/1000+result.nextReviewAt};
 }
+
+export const evaluateFrozenChangeover=input=>evaluateFrozen(input,'FL-MM-APS1C-05@0.1',false);
+export const evaluateFrozenRestart=input=>evaluateFrozen(input,'FL-MM-APS1D-06@0.1',true);
 
 export function qualificationEvidenceStatus({protocol,snapshot},live) {
   if(!snapshot) return {state:'pending',reason:'unsealed'};

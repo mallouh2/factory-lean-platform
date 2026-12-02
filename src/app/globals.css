@@ -3992,6 +3992,18 @@ details.panel > summary {
 .changeover-advice-body { border-inline-start:2px solid var(--border); margin-block:.35rem .7rem; padding-inline-start:.75rem; }
 .changeover-advice-body p { margin-block:.4rem .6rem; }
 .changeover-advice-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; margin-block:.6rem; }
+.restart-planning-advice .changeover-advice-heading h3 { margin:0; font-size:var(--fl-type-card-title-size); }
+.restart-planning-advice .changeover-advice-fallback,
+.restart-planning-advice .fl-operational-source { color:var(--fl-text-primary); font-size:var(--fl-type-body-compact-size); }
+.restart-planning-advice .fl-operational-metric dt {
+  color:var(--fl-text-primary);
+  font-size:var(--fl-type-body-size);
+  font-weight:var(--fl-weight-semibold);
+}
+.restart-occupancy-total { display:grid; gap:var(--fl-space-4); justify-items:start; }
+.restart-occupancy-total div { display:flex; flex-wrap:wrap; gap:var(--fl-space-8); }
+.restart-occupancy-total bdi { font-variant-numeric:tabular-nums; font-weight:var(--fl-weight-semibold); }
+.changeover-demo-panel > .fl-timeline { margin-block-start:var(--fl-space-12); }
 .changeover-approval { margin-block:.75rem; }
 .changeover-approval small { display:block; color:var(--muted); }
 .changeover-demo { max-inline-size:65rem; margin-inline:auto; padding:clamp(1rem,4vw,2.5rem); }

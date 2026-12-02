@@ -1,8 +1,8 @@
 # Smart Planning APS roadmap and acceptance criteria
 
-**30 November 2026 · Groups 1–7 and APS 1A–1C owner-approved**
+**2 December 2026 · Groups 1–7 and APS 1A–1C owner-approved**
 
-The [Phase 0 specification](smart-planning-aps-phase-0.md) records the owner’s requirements. The [compatibility audit](smart-planning-aps-architecture.md) maps each area to implementation evidence, risks and owner decisions. [Phase 1A](aps-phase-1a-combined-order-foundation.md) and [Phase 1B](aps-phase-1b-combined-production.md) are complete. The owner accepted **Phase 1C — Changeover Standards** and approved its pilot qualification policy. Phase 1D startup and restart standards are next under separate authorization. Begin with the scientific model record and an audit of confirmed startup and restart evidence.
+The [Phase 0 specification](smart-planning-aps-phase-0.md) records the owner’s requirements. The [compatibility audit](smart-planning-aps-architecture.md) maps each area to implementation evidence, risks and owner decisions. [Phase 1A](aps-phase-1a-combined-order-foundation.md) and [Phase 1B](aps-phase-1b-combined-production.md) are complete. The owner accepted **Phase 1C — Changeover Standards** and approved its pilot qualification policy. **Phase 1D — Startup and Restart Standards** is [accepted for its reviewed implementation](aps-phase-1d-startup-restart-design.md#18-final-owner-review), with final presentation refinements complete. The canonical installation includes Planning discovery and the verified readiness correction. The live Planning drawer and controlled walkthrough are available. Numerical policy, activation and genuine plant validation retain separate gates. APS Phase 2 recommendation review is installed locally. The controlled committed scheduling trial and restoration passed. The owner accepted the overall visual design and the requested final refinements are implemented.
 
 ## Existing roadmap dependencies
 
@@ -26,13 +26,34 @@ Apply the mandatory [Visual First, Text Minimal — Simple by Default, Detailed 
 |---|---|---|
 | APS 0 | Business rules, existing contracts, possible architecture, low-fidelity experience, evidence and owner decisions. | Ready for review. Resolve the applicable open business questions before approving a phase. The underlying code and data stay as observed. |
 | APS 1 | Configurable characteristics and transitions, startup and restart estimates, and combined-order foundation for pipe extrusion. | Groups 6 and 7 must be completed and owner-accepted. Obtain separate APS 1 authorization. Apply approved D1, D2a and D3. Prove exact specification identity, explicit zero versus unknown, directed/overlapping rules, one physical recording and conserved allocation. Recommend resolving lineage first, then delivering transition and allocation changes in separate focused slices within APS 1. |
-| APS 2 | Advisory scheduling, capability-based line selection, deadlines, buffer use, protected horizons and setup-aware sequencing. | Accept APS 1. Apply approved D2b. Resolve phase-relevant D4–D5 decisions and hard-constraint criteria. Prove repeatable results, explain remaining deadlines and blockers, protect existing plans, validate split and stale approvals, and compare to the same conventional reference. Recommend a bounded pipe dataset and one explanation-first recommendation before expanding the search. |
-| APS 3 | Explainable demand forecasts, guided setup/import, justified stock opportunities, time-based warehouse occupancy and dated capital limits. | Accept APS 2. Approve D6–D7. Prove event-time feasibility, confirmed/forecast overlap handling, expiry of optional work, opening ceiling breach and missing-history behavior. Begin with advisory projections until each enabled mandatory limit has verified inputs. |
+| APS 2 | [Controlled committed trial complete](aps-phase-2-scheduling-design.md#committed-controlled-scheduling-trial). Two exact placements applied atomically, concurrent approval was rejected and both orders were restored. The Engineering release was hypothetical and withdrawn. | Retain the 8-order, 3-line, 2-second envelope, checked dispatcher and physical safeguards. The combined review is complete. Genuine plant validation remains pending. |
+| APS 3 | Explainable demand forecasts, guided setup/import, justified stock opportunities, time-based warehouse occupancy and dated capital limits. | After separate Phase 3 authorization, resolve D6–D7 and audit the existing demand, dated inventory and accounting inputs. Specify event-time feasibility, confirmed/forecast overlap, expiry of optional work, opening ceiling breach and missing-history behavior before implementation. Begin with advisory projections once the scope is approved. |
 | APS 4 | Repair-driven replanning, active run extension under approval, Sales inquiry/amendment and Purchasing recommendations. | Accept APS 3 and approve D4–D8 as applicable. Prove no write from proposals, a credible repair reference, correct alert escalation, no double reservation and guarded partial or uncertain outcomes. Existing execution and purchase release remain separate actions. |
 | APS 5 | Existing Lean integration for proposal comparison, plan versus actual, adoption measurement and estimate proposals. | Accept APS 4, use accepted Group 6 evidence and confirm the F37 integration boundary. Approve D9. Show comparable cohorts with evidence, original/revised/actual lineage, and honest separation of time savings, capacity recovered and cash. Never update standards automatically. |
 | APS 6 | Integrated pipe extrusion scenarios and owner acceptance. | Accept all preceding phases. Run the signed scenario matrix in the canonical environment under its approved data rules. Exercise essential concurrency, stale approvals, idempotency, permissions, EN/AR and RTL, mobile, and existing operational regression. Review hosted release separately. |
 
 This sequence needs no automatic reordering. A dependency from a later phase can be investigated early through documentation, contracts and read-only evidence. Implementation stays behind its owner-approved gate.
+
+## Phase 1D and Phase 2 acceptance record
+
+The owner completed the combined visual review. These links retain the walkthrough and evidence. Open the walkthrough and use **Review case** to step through evidence and learning, qualification and publication, scrap-only adoption, and correction with Basic Planning fallback. Review elapsed-to-stability, physical blocked time and scrap separately. Select **Overlapping startup and changeover** to inspect combined occupancy. [English walkthrough](http://127.0.0.1:29721/aps-changeover-demo?view=restart&case=lifecycle&lang=en) · [Arabic RTL walkthrough](http://127.0.0.1:29721/aps-changeover-demo?view=restart&case=lifecycle&lang=ar)
+
+The balanced [numerical qualification policy](aps-phase-1d-startup-restart-design.md#12-proposed-warm-restart-qualification-policy) needs explicit confirmation before registration. The verified context, approved comparator, and prospective validation boundaries are absent, so the policy remains unregistered. Advanced Planning and automatic adoption remain disabled. Phase 2 shadow integration reads the existing Phase 1D advisory and does not change its implementation or approval status.
+
+### Phase 2 advisory reference
+
+- Open http://127.0.0.1:29721/?view=planning
+- Expand Schedule advisory.
+- Select APS1B-L1 and APS1B-L2.
+- Select PO-0001197, PO-0001199, PO-0001201, and PO-0001205.
+- Choose Compare schedules.
+- Review the approved plan, conventional dispatch, optimized candidate, excluded orders, and missing input warnings.
+
+Technical development is authorized. The recommendation approval and prospective occupancy migrations are installed locally. The exact committed trial passed under the owner's controlled release protocol. New live recommendations still require their own applicable evidence and approval. The reviewed designs and refinements are recorded in the [combined checklist](aps-phase-2-scheduling-design.md#combined-phase-1d-and-phase-2-owner-review-checklist). The owner authorized this checkpoint. Optional activation and Phase 3 require separate authorization.
+
+## Canonical continuous integration
+
+Use one canonical local repository, database, preview, shared worker architecture and integrated application. Use modular code and isolated automated tests. Retire disconnected or duplicate paths once the canonical equivalent is verified. Shadow mode is a temporary validation stage inside Planning. Fix earlier phase gaps locally when needed for approved integration and record material changes. Deferred visual acceptance does not block independently authorized work. Maintain the owner review checklist and keep plan application, activation, permanent migrations, Git checkpoint, push, deployment and hosted work subject to separate authorization. [Development policy](../AGENTS.md)
 
 Phase 1B preserves the existing manual Min/Max replenishment suggestion and Warehouse confirmation. Under the future APS 3 policy, maximum stock is a ceiling. Replenishment recommendations require their own evidence and justification.
 
@@ -48,6 +69,8 @@ Owner-approved product goal, 24 November 2026. Phase assignment and implementati
 - **Smart Planning capacity assumptions.** Keep configured rates and theoretical capacity separate from observed feasible throughput by product, line and operating conditions. Evidence-backed estimates may inform future APS proposals as explicit assumptions with their source and uncertainty visible. Weak evidence leaves capacity uncertain. Any future change to an approved capacity standard follows the existing approval rules. An observed constraint alone cannot change an approved plan or turn an estimate into committed capacity.
 
 ## Visual UX Audit & Simplification
+
+The [mandatory UI workflow](../.agents/skills/factory-lean-ui/SKILL.md) and [operational component catalog](design/FACTORY_LEAN_DESIGN_SYSTEM.md#operational-component-catalog) govern new and modified screens. The Phase 1D and Phase 2 work supplies current populated reference captures. A future platform-wide audit remains separately scoped.
 
 After completing the current planned development phases, review all existing Factory Lean pages against the Visual First and One Order — One Visible Reference policies. Use the [UX backlog review scope](../UX_POLISH_BACKLOG.md#visual-ux-audit--simplification) to identify practical improvements and rank them by usability and operational benefit. Existing phase gates remain in effect. Present the proposed redesigns for owner acceptance before implementation and preserve approved business rules, data integrity, permissions, accounting, and functionality.
 
@@ -75,7 +98,7 @@ On 22 November the owner confirmed customer allocations first, required replenis
 
 | ID | Decision for the owner | Affected gate |
 |---|---|---|
-| D4 | Which customer date constitutes the binding deadline when requested and historical dates differ? Define the calendar and default delivery buffer, urgent order authority, binding constraints, candidate ranking and tie rules. The first trial uses case-by-case planner approval for justified buffer use. Define any later numeric thresholds and additional Sales approvals. | APS 2–4 |
+| D4 | Current authoritative/explicitly authorized commitment and verified lead time approved for Phase 2. Requested dates remain optional and soft. Stability wins over marginal setup/scrap when service ties. First-trial buffer use requires case-by-case planner approval. Default buffer, urgent-order authority and later numeric tolerances remain deferred where not already configured. | APS 2–4 |
 | D5 | Identify what makes a repair ETA credible, who confirms recovery or a safe point, and when pins or reservations may be overridden. APS-only exclusion and the configurable 12-hour and seven-day defaults are approved. | APS 2–4 |
 | D6 | Define physical occupancy units, location limits, WIP/staging inclusion, shipment evidence and overflow authority. Approve remaining valuation details, including the base-currency conversion source and date, WIP/manufacturing cost components, ownership date evidence, estimate review and opening breach recovery. Apply the approved costing defaults and missing-cost rules in the specification. | APS 3 |
 | D7 | Define required versus optional stock targets, acceptable estimated time to sale and stop boundary for uncertain micro-stops, minimum forecast coverage, seasonality and stockout signals. Who can select or override the comparable product, exclude exceptional demand, import history and enable mandatory data checks? | APS 3 |

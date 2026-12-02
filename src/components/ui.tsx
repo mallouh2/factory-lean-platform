@@ -104,6 +104,7 @@ export function formatTime(value: unknown, lang: Language, zone: string) {
   if (!value) return "—";
   return new Intl.DateTimeFormat(lang, {
     timeZone: zone,
+    numberingSystem: "latn",
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(String(value)));

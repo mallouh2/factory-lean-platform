@@ -25,7 +25,7 @@ const checkpoint=process.argv.includes('--checkpoint');
 for(const [seconds,expected] of [[45,'45 s'],[180,'3 min'],[250,'4 min 10 s'],[3600,'1 h'],[5400,'1 h 30 min'],
   ['60.000000000000000001','1 min 0.000000000000000001 s'],[0,'0 s'],[null,null],['',null]])
   assert.equal(formatChangeoverDuration(seconds),expected);
-assert.equal(formatChangeoverDuration('250.5','ar'),'٤ د ١٠٫٥ ث');
+assert.equal(formatChangeoverDuration('250.5','ar'),'\u20664 \u2067د\u2069 10.5 \u2067ث\u2069\u2069');
 const noOverflow=locator=>locator.evaluate(element=>element.scrollWidth<=element.clientWidth+1);
 async function shot(locator,name) {
   if(screenshots) await locator.screenshot({path:path.join(screenshots,name+'.png')});
@@ -80,9 +80,18 @@ try {
   assert.equal(settings.automatic_opt_in,false);
   const matrixLabels=checkpoint?en:ar;
   const realMatrix=await open(page,matrixLabels.changeoverMatrix);
-  const emptyLabel=settings.line_id?matrixLabels.changeoverMatrixNoDirections:matrixLabels.changeoverMatrixNoPilot;
-  await realMatrix.getByText(emptyLabel,{exact:true}).waitFor();
-  assert.equal(await realMatrix.getByRole('link',{name:matrixLabels.changeoverOpenDemo}).count(),1);
+  const matrixResponse=await page.request.get(base+'/api/aps-changeover/matrix?'+new URLSearchParams({factory:runtime.context.factory,page:'0'}));
+  assert.ok(matrixResponse.ok());
+  const liveMatrix=await matrixResponse.json();
+  assert.equal(liveMatrix.available,true);
+  if(liveMatrix.rows.length){
+    await realMatrix.locator('.lean-changeover-matrix li').first().waitFor();
+    assert.equal(await realMatrix.locator('.lean-changeover-matrix li').count(),liveMatrix.rows.length);
+  }else{
+    const emptyLabel=settings.line_id?matrixLabels.changeoverMatrixNoDirections:matrixLabels.changeoverMatrixNoPilot;
+    await realMatrix.getByText(emptyLabel,{exact:true}).waitFor();
+    assert.equal(await realMatrix.getByRole('link',{name:matrixLabels.changeoverOpenDemo}).count(),1);
+  }
 
   if(!checkpoint) {
 
@@ -124,7 +133,7 @@ try {
   const drawer=page.getByRole('dialog');
   await drawer.locator('.planning-saved-interval').getByText(/14:45|2:45/).waitFor();
   await drawer.getByText(en.planningInvalidStart,{exact:true}).waitFor();
-  const liveAdvice=drawer.locator('.changeover-advice');
+  const liveAdvice=drawer.locator('.changeover-advice:not(.restart-planning-advice)');
   await liveAdvice.getByText(en.changeoverAdvisoryDisabled,{exact:true}).waitFor();
   assert.ok(await liveAdvice.getByText(en.changeoverBasicInUse,{exact:true}).isVisible());
   assert.equal(await drawer.getByRole('combobox',{name:en.changeoverDemoCase,exact:true}).count(),0);
@@ -172,7 +181,7 @@ try {
     assert.equal(await advisor.locator('.changeover-basic-amount').count(),0);
   }
   assert.deepEqual(apiCalls,[]);
-  console.log('PASS live pinned setup, honest empty matrix, historical Planning guard and known Basic allowance. PASS isolated matrix/advisory on EN desktop and AR RTL desktop/mobile, with zero API calls.');
+  console.log('PASS live pinned setup, authoritative matrix, historical Planning guard and known Basic allowance. PASS isolated matrix/advisory on EN desktop and AR RTL desktop/mobile, with zero API calls.');
   if(screenshots) console.log(screenshots);
 } finally {
   await browser.close();

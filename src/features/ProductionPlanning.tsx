@@ -28,6 +28,7 @@ import { maintenanceKindCanBook } from '@/utils/maintenance-planning.mjs';
 import MaintenanceTimelineBlock from './MaintenanceTimelineBlock';
 import { useOperationalPlanningBoard } from './useOperationalPlanningBoard';
 import ChangeoverAdvisory,{PlanningChangeoverAdvice} from './ChangeoverAdvisory';
+import PlanningAdvisory from './PlanningAdvisory';
 import {
   capableCenters, capableLines, deadlineStatus, durationMs, finishAfterWorkingMs, firstAvailable, freeGaps, lineCapacity,
   isScheduled, panViewStart, workingCalendar, workingSegments, wheelViewStart,
@@ -865,6 +866,9 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
     <CombinedProductionPlanning snapshot={s} t={t} lang={lang} can={can} command={command}/>
     {s.factory?.id&&can('orders','view')&&can('factory','view')&&can('lean','view')&&can('downtime','view')&&
       <ChangeoverAdvisory factory={String(s.factory.id)} t={t} lang={lang}/>}
+    {s.factory?.id&&['factory','orders','maintenance','warehouse','sales_orders'].every(module=>can(module,'view'))&&
+      <PlanningAdvisory key={String(s.factory.id)} factory={String(s.factory.id)} zone={zone} t={t} lang={lang}
+        lines={lines} orders={orders} focusLine={lineFilter} canEdit={canEdit}/>}
     <div className="planning-filters">
       <label>{t("line")} <select value={lineFilter} onChange={(event) => setLineFilter(event.target.value)}>
         <option value="">{t("all")}</option>{lines.filter((line) => !line.archived).map((line) =>
@@ -1214,10 +1218,10 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
           {proposal && !proposal.error && requestOf(editing)?.required_by && <span className={deadlineStatus(proposal.finish, requestOf(editing)?.required_by) === "planningLate"
             ? "planning-warning" : ""}>{t(deadlineStatus(proposal.finish, requestOf(editing)?.required_by))}</span>}
         </div>}
-        {s.factory?.id&&isScheduled(editing)&&can('factory','view')&&can('orders','view')&&
+        {s.factory?.id&&(isScheduled(editing)||(lineId&&Number.isFinite(proposedStart)))&&can('factory','view')&&can('orders','view')&&
           <PlanningChangeoverAdvice key={String(editing.id)} factory={String(s.factory.id)} item={String(editing.id)} line={lineId}
             start={Number.isFinite(proposedStart)?new Date(proposedStart).toISOString():null}
-            baseline={basicSetupSeconds} t={t} lang={lang}/>}
+            baseline={basicSetupSeconds} showChangeover={isScheduled(editing)} t={t} lang={lang}/>}
         {(requestOf(editing)?.request_type === 'SALES_PRODUCTION' || fulfillment.data?.rows.some(row => row.item_id === String(editing.id) && row.sales_order_id)) &&
           <SalesPlanningGuidance factory={String(s.factory?.id)} item={String(editing.id)} fetchedAt={s.fetchedAt} proposal={proposal} t={t} lang={lang} zone={zone} validateSuggestion={candidate=>{
            const line=availableLines.find((l:Row)=>String(l.id)===candidate.line);if(!line||!maintenanceReady)return 'mpAvailabilityUnknown';

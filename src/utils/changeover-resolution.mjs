@@ -108,6 +108,15 @@ export function observedChangeoverTime(intervals, complete) {
   return Number.isSafeInteger(total) ? total : null;
 }
 
+// A Planning replacement is allowed only for verified, equivalent coverage of
+// the legacy allowance. Intervals use integer microseconds on one line clock.
+export function restartPlanOccupancy({enabled, equivalentCoverage, timingConflict, basicMicros, intervals}) {
+  const baseline=Number.isSafeInteger(basicMicros)&&basicMicros>=0?basicMicros:null;
+  const occupied=enabled===true&&equivalentCoverage===true&&!timingConflict&&Array.isArray(intervals)
+    ?observedChangeoverTime(intervals,true):null;
+  return occupied===null?{micros:baseline,source:'basic'}:{micros:occupied,source:'verifiedUnion'};
+}
+
 // REF-OR-003: validate a supplied feasible activity schedule; no scheduling solver.
 export function plannedParallelChangeover({ approved, compatible, activities, resources, holds = [] }) {
   if (!approved || !compatible || !activities.length) return null;

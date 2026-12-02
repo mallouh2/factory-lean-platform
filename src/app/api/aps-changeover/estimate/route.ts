@@ -14,16 +14,28 @@ export async function GET(request:NextRequest) {
       const revision=request.nextUrl.searchParams.get('revision');
       if(revision!==null&&(!/^\d{1,10}$/.test(revision)||Number(revision)>2147483647)) throw {code:'22023'};
       const id=historyUuid(item);
-      const [{data,error},settings]=await Promise.all([
+      const checkRestart=request.nextUrl.searchParams.get('restart')==='1';
+      const line=checkRestart?request.nextUrl.searchParams.get('line'):null;
+      const start=checkRestart?request.nextUrl.searchParams.get('start'):null;
+      if((line===null)!==(start===null) || (start!==null &&
+        (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(start)||!Number.isFinite(Date.parse(start)))))
+        throw {code:'22023'};
+      const [{data,error},settings,restart]=await Promise.all([
         session.db.rpc('aps_changeover_plan_advisory',{
           p_factory:factory,p_item:id,p_expected:revision===null?null:Number(revision),
         }),
         session.db.rpc('aps_changeover_settings_read',{p_factory:factory}),
+        checkRestart?session.db.rpc('aps_restart_plan_advisory',{
+          p_factory:factory,p_item:id,p_expected:revision===null?null:Number(revision),
+          p_proposed_line:line===null?null:historyUuid(line),p_proposed_start:start,
+        }):null,
       ]);
       if(changeoverRpcUnavailable(error)) return NextResponse.json({available:false},{headers:changeoverHeaders});
       if(error) throw error;
       const planningEnabled=typeof settings.data?.planning_enabled==='boolean' ? settings.data.planning_enabled : null;
-      return NextResponse.json({available:true,advisory:data,planningEnabled},{headers:changeoverHeaders});
+      return NextResponse.json({available:true,advisory:data,planningEnabled,
+        restart:restart?.error?changeoverRpcUnavailable(restart.error)?undefined:
+          {state:'physicalEvidenceUnavailable',capacitySource:'basic',line,plannedStart:start}:restart?.data},{headers:changeoverHeaders});
     }
     const context=historyUuid(request.nextUrl.searchParams.get('context'));
     const metric=request.nextUrl.searchParams.get('metric');

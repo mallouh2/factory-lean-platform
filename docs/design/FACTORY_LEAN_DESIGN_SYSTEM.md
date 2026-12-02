@@ -1,5 +1,9 @@
 # Factory Lean Design System
 
+**Authoritative operational design standard · 2 December 2026**
+
+Use the approved application design and existing tokens across departments. Historical brand, marketing and 3D proposals retain separate approval. The [required UI workflow](../../.agents/skills/factory-lean-ui/SKILL.md) keeps implementation, evidence and future owner-approved patterns aligned.
+
 ## Approved interface policies
 
 ### Mandatory Visual-First Design Policy
@@ -20,6 +24,44 @@
 - Can they complete the same task with fewer interactions or less repeated entry while retaining required safeguards?
 - Are layout, density, and scrolling practical with realistic data volumes?
 - Does the result work in English and Arabic RTL on desktop and mobile, including keyboard and touch use?
+- Do the inspected screenshots show Western digits, isolated numeric runs, clear unit placement, accessible legends and honest scales under realistic volumes?
+- Are loading, missing data, errors, changed selections and reduced motion usable in the actual browser?
+
+### Operational hierarchy and disclosure
+
+Visual First, Text Minimal. Simple by Default, Detailed on Demand. Fast to Understand, Easy to Operate. Clear Visual Hierarchy. Progressive Configuration. Consistency Across Departments. One Order — One Visible Reference. Use the approved palette and typography for a clean, restrained workbench. Favor the decisive value, a visible next action and enough spacing to scan a full shift's records.
+
+| Pattern | Default behavior |
+| --- | --- |
+| Header and sections | Give the page one title and a short context line when needed. Separate sections by spacing, a heading or a subtle surface. Keep the Gantt and work queue accessible without opening advanced tools. |
+| Actions, selection and filters | Give each task one primary action and neutral secondary actions. Show selected line/order counts beside the action and retain selections during search. Use native labels and visible focus. Show blockers near the action. |
+| KPI and comparison | Put the value above source or status. Use tabular numerals and the KPI scale. Give conventional duration, recommended duration, absolute change and percentage equal visual prominence. Show percentage only with comparable evidence and a valid denominator. Use neutral status for a tie, and label regressions and unknowns. |
+| Warnings and approvals | Use info for verified context, amber for conditions and red for critical errors. Pair color with text, consequence and action. Show approval state and retain required reasons, permissions and explicit application. |
+| Tables, forms and drawers | Keep essential columns and inputs in view. Use stable visible references, exact units, responsive tables/cards and one scrollable dialog body. Reuse Field and Dialog. Keep secondary evidence reachable. |
+| Empty, loading and error | Distinguish empty selection, missing evidence, permission, loading and service failure. Keep the layout stable and show the next action. Disable duplicate submissions while waiting. |
+| Charts and timelines | Use bars for comparisons, lines for trends, Gantt for schedules, timelines for verified occupancy, progress for completion and Pareto for measured cumulative impact. Preserve scale and uncertainty. Provide legends and hover, keyboard-focus and tap detail. |
+
+Use existing chart and semantic tokens. Schedule comparisons use approved blue, neutral dispatch, teal/green optimized, amber protected work and violet maintenance. Use bounded segments for supported setup/restart occupancy. Show restart blocking, changeover, shared time and unique occupancy with a clear legend or equation. Compute the union from supported intervals and keep elapsed time to stability separate. Pair any changed-order symbol with a plain-language legend. Place an interactive count beside comparison metrics for protected and other excluded work, with order references and reasons on demand. Where the source only provides aggregate time, keep the component activities unresolved. For OEE, loss, scrap, throughput, qualification readiness and improvement comparisons, retain the unit, evidence coverage and comparable exposure.
+
+Use existing motion tokens for brief control, selection and result feedback. Keep application motion restrained. State and geometry remain readable with reduced motion. Reuse existing behavior for disclosures, drawers, loading and results.
+
+### Operational component catalog
+
+Use [approved application UI](APPROVED_APPLICATION_UI.md), the [live tokens](../../src/styles/design-tokens.css) and the [populated visual references](#aps-visual-reference-evidence).
+
+| Use | Implementation and visual reference |
+| --- | --- |
+| KPI, evidence confidence, readiness and explicit zero | [OperationalMetric](../../src/components/OperationalMetrics.tsx) in the [startup/restart walkthrough](http://127.0.0.1:29721/aps-changeover-demo?view=restart&case=lifecycle&lang=en). |
+| Before/after, time saved, percentage, scope and warnings | [Planning advisory](../../src/features/PlanningAdvisory.tsx) in [Planning](http://127.0.0.1:29721/?view=planning). |
+| Shared-axis Gantt, protected work, Maintenance and occupancy | [OperationalTimeline](../../src/components/OperationalTimeline.tsx). Approved [Plan vs. Actual](../../src/features/PlanActual.tsx) governs planned/actual comparison, time scale and selected-order details. |
+| Production progress and current execution | [Factory Floor](../../src/features/FactoryFloorV2.tsx). Retain authoritative planned and actual totals, status and readiness. |
+| Selection, tables, search, forms and dialogs | [Shared UI](../../src/components/ui.tsx), [Planning workbench](../../src/features/ProductionPlanning.tsx) and the advisory scope selector. |
+| Review, evidence and approvals | [Planning advisory](../../src/features/PlanningAdvisory.tsx), the existing decision form and Planning History in the order editor. |
+| Loss signals and improvement evidence | Reuse Lean and Downtime patterns. Distinguish Pareto frequency and impact and show exposure limitations. |
+
+### APS visual reference evidence
+
+Capture populated comparisons and lifecycle states on the canonical preview for English desktop, Arabic RTL desktop and narrow mobile. Review changes at realistic volumes and keep screenshots outside the application bundle. The approved application and F37 Gantt govern operational examples. Historical Figma and marketing concepts remain exploratory. See the [checkpoint visual references](references/APS-1D-2.md).
 
 ### One Order — One Visible Reference
 
@@ -32,6 +74,12 @@ Transfers, resumptions, and additional production recordings keep the operationa
 Users can discover records using any meaningful part of the name, code, or reference they see in the interface. Match literal substrings case-insensitively and ignore surrounding whitespace. Search across the authorized eligible set before paging a remote catalogue. Rank suggestions by exact match, then prefix, then other substring matches, with a stable tie-breaker. Preserve selections when the search text or option page changes. Test middle and suffix matches, cleared input, no matches, and mobile and Arabic RTL behavior.
 
 Discovery suggestions resolve to the stored record identity when selected. Operational commands and permission checks continue to use exact identities. See the [search audit and remaining exceptions](../../UX_POLISH_BACKLOG.md#search-audit).
+
+## Numerical formatting and chronological axes
+
+Identifiers, technical measurements and dates that must read LTR use isolated runs (`bdi` or equivalent) within RTL labels. Text alignment uses start, numbers align end and units remain visibly associated. Use Western digits 0–9 in all quantities, durations, prices, percentages, measurements, dates, times, inputs, identifiers, tables, charts, tooltips and warnings. Use clear local duration words in key values, with `numberingSystem: "latn"` for Intl formats. Compact units may be used on chart ticks where space is constrained. Isolate a whole sign/number/unit or time range with `bdi dir="ltr"` inside Arabic RTL. Keep Arabic prose RTL, preserve underlying precision and show unknown separately from zero. Mixed tables use Inter for numeric spans, Arabic font for names/units; alignment and bidi are separate concerns.
+
+Chronological axes increase left to right in both locales. Arabic layout, labels and controls remain RTL. Use proportional bar widths, purposeful legends and accessible focus and tap detail. Prefer exact values supplied by operational evidence. Display related calculations on demand unless they clarify an essential result.
 
 ## Decision support and optimization
 

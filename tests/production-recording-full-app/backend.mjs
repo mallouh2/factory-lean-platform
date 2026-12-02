@@ -11,6 +11,8 @@ import assert from 'node:assert/strict';
 import {createLeanComparisonHandler} from '../../supabase/functions/lean-comparison/handler.mjs';
 import {createLossEstimateHandler} from '../../supabase/functions/save-production-loss-estimate/handler.mjs';
 import {createChangeoverEstimateHandler} from '../../supabase/functions/aps-changeover-estimate/handler.mjs';
+import {shadowScope,shadowCapture} from '../../src/services/aps2-local-read.mjs';
+import {evaluatePlanningShadow,recommendationVersions} from '../../src/services/aps2-shadow.mjs';
 const runtimePath=process.argv[2];if(!runtimePath)throw Error('Explicit disposable runtime required');
 const config=JSON.parse(fs.readFileSync(runtimePath,'utf8').replace(/^\ufeff/,''));
 if(process.env.NODE_ENV==='production'||config.marker!=='FACTORY_LEAN_DISPOSABLE_LOOPBACK_ONLY'||config.databaseHost!=='127.0.0.1'||config.database!=='factory_lean_quality_local'||!path.resolve(config.root).startsWith(path.resolve(tmpdir())+path.sep))throw Error('Not a disposable local fixture');
@@ -105,8 +107,43 @@ const server=createServer(async(req,res)=>{try{
  }
  if(url.pathname==='/auth/v1/user'&&req.method==='GET')return json(user(identity.account));
  if(url.pathname==='/auth/v1/logout'&&req.method==='POST'){sessions.delete(identity.claims.session_id);return json({})}
+ if(url.pathname==='/rest/v1/rpc/aps_phase2_shadow'&&req.method==='POST'){
+  const scope=shadowScope(args);
+  if(process.env.APP_ENV!=='development'||config.applicationPort!==29721||config.databasePort!==29719)
+   return json({code:'42501',message:'Canonical shadow scope required'},403);
+  const actor=quote(identity.account.id),claims=quote(JSON.stringify(identity.claims)),factory=quote(scope.factory);
+  const actorContext=`do $$begin
+      perform set_config('request.jwt.claim.sub',${actor},true);
+      perform set_config('request.jwt.claim.role','authenticated',true);
+      perform set_config('request.jwt.claims',${claims},true);
+      perform private.require_permission(${factory}::uuid,'factory','view');
+      perform private.require_permission(${factory}::uuid,'orders','view');
+      perform private.require_permission(${factory}::uuid,'maintenance','view');
+      perform private.require_permission(${factory}::uuid,'warehouse','view');
+      perform private.require_permission(${factory}::uuid,'sales_orders','view');
+    end$$;`;
+  const source=JSON.parse(await sql(`begin isolation level repeatable read read only;
+    ${databaseGuard(config)}set local statement_timeout='8s';set local lock_timeout='2s';set local timezone='UTC';
+    ${actorContext}
+    select jsonb_build_object('source',${shadowCapture(scope)},'canRegister',
+      to_regprocedure('private.aps_phase2_register(uuid,jsonb)') is not null and private.has_permission(${factory}::uuid,'orders','edit'));
+    rollback;`));
+  const versions=source.canRegister?recommendationVersions(config.repo):null;
+  const saveRecommendation=source.canRegister?async artifact=>{
+    try{
+      if(JSON.stringify(versions)!==JSON.stringify(recommendationVersions(config.repo)))
+        return {state:'stale',classification:artifact.classification,id:null,revision:null};
+      return JSON.parse(await sql(`begin;${databaseGuard(config)}set local statement_timeout='8s';set local timezone='UTC';
+        ${actorContext}select private.aps_phase2_register(${factory}::uuid,${quote(JSON.stringify({...artifact,versions}))}::jsonb);commit;`));
+    }catch(error){
+      if(/40001:.*aps_phase2_stale/.test(error.message))return {state:'stale',classification:artifact.classification,id:null,revision:null};
+      throw error;
+    }
+  }:undefined;
+  return json(await evaluatePlanningShadow(scope,source.source,{python:process.env.FACTORY_LEAN_APS2_PYTHON,repo:config.repo,saveRecommendation}));
+ }
  if(url.pathname.startsWith('/rest/v1/rpc/')){
-  const name=url.pathname.split('/').at(-1);assert.match(name,/^[a-z_]+$/);counts.rpc++;rpcNames.add(name);
+  const name=url.pathname.split('/').at(-1);assert.match(name,/^[a-z_][a-z0-9_]*$/);counts.rpc++;rpcNames.add(name);
   const input=req.method==='GET'?Object.fromEntries(url.searchParams):args,body=req.method==='GET'?JSON.stringify(input):raw;
   const data=await rpc(name,input,body,identity,req.method==='GET');res.writeHead(200,{'Content-Type':'application/json'});return res.end(data||'null');
  }

@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import Link from 'next/link';
 import {Field} from '@/components/ui';
+import {OperationalMetric} from '@/components/OperationalMetrics';
 import {useHistoryData} from '@/hooks/useHistoryData';
 import {formatChangeoverDuration} from '@/utils/production-flow.mjs';
 import type {FeatureProps} from './types';
@@ -10,7 +11,7 @@ export type ChangeoverContext = {id:string;before_name:string|null;before_name_a
 
 export function changeoverContextLabel(item:ChangeoverContext,lang:FeatureProps['lang'],t:FeatureProps['t']) {
   const name=(en:string|null,ar:string|null)=> (lang==='ar'?ar||en:en)||t('notAvailable');
-  const version=(number:number|null)=>number==null?'':` (${t('changeoverRecipeVersion')} ${number.toLocaleString(lang)})`;
+  const version=(number:number|null)=>number==null?'':` (${t('changeoverRecipeVersion')} ${number.toLocaleString(lang,{numberingSystem:'latn'})})`;
   return `${name(item.before_name,item.before_name_ar)}${version(item.before_version)} ${lang==='ar'?'←':'→'} `+
     `${name(item.after_name,item.after_name_ar)}${version(item.after_version)} · ${item.equipment_revision} / ${item.epoch}`;
 }
@@ -18,8 +19,15 @@ export function changeoverContextLabel(item:ChangeoverContext,lang:FeatureProps[
 export type Advice = {state:'active';value:string;unit:'s'|'kg';review_due?:boolean;source?:'learned'|'engineering'}
   | {state:'withheld';reason:string};
 type Metrics=Record<'time'|'scrap',Advice>;
+const restartMetrics=['elapsed_to_stability','line_blocked','scrap'] as const;
+type RestartMetric=typeof restartMetrics[number];
+type RestartValue={value:string;source:'engineering'|'learned'};
+export type RestartAdvice={state:string;line?:string;plannedStart?:string;capacitySource:'basic';basicSeconds?:string|null;
+  metrics?:Partial<Record<RestartMetric,RestartValue>>;coverage?:Partial<Record<RestartMetric,string>>;
+  readiness?:Partial<Record<RestartMetric,string>>;conflict?:{reason:string}|null;
+  plannedGapSeconds?:string|null;predecessor?:string;stopDurationSeconds?:string|null};
 export type PlanningAdvice={available:false}|{available:true;planningEnabled?:boolean|null;advisory:{
-  state:string;line?:string;planned_start?:string;predecessor?:string;successor?:string;estimates?:Metrics}};
+  state:string;line?:string;planned_start?:string;predecessor?:string;successor?:string;estimates?:Metrics};restart?:RestartAdvice};
 type Result = {available:false}|{available:true;estimates:Record<'time'|'scrap',Advice>};
 const reasons:Record<string,string>={
   disabled:'changeoverAdvisoryDisabled',baseline:'changeoverAdvisoryBaseline',engineeringStandard:'changeoverAdvisoryEngineering',
@@ -68,7 +76,7 @@ function MetricValue({advice,t,lang}:Pick<FeatureProps,'t'|'lang'>&{advice:Advic
   if(advice.state==='withheld') return <small className="changeover-chip" data-tone={advice.reason==='invalidated'||advice.reason==='evidenceChanged'?'review':'neutral'}>{t(adviceReason(advice.reason))}</small>;
   const value=advice.unit==='s'?formatChangeoverDuration(advice.value,lang):`${advice.value} ${t('lossKg')}`;
   return <>
-    <strong><bdi>{value??t('changeoverValueUnknown')}</bdi></strong>
+    <strong><bdi dir={value?'ltr':'auto'}>{value??t('changeoverValueUnknown')}</bdi></strong>
     <small className="changeover-chip" data-tone={advice.source==='engineering'?'neutral':'ready'}>{t(adviceSource(advice))}</small>
   </>;
 }
@@ -89,24 +97,82 @@ export function ChangeoverMatrix({factory,lang,t,pilotConfigured}:Pick<FeaturePr
       {matrix.scopeLimited&&<small>{t('changeoverRecentEvidenceOnly')}</small>}
       {(page>0||matrix.more)&&<div className="lean-changeover-state">
         <button type="button" disabled={page===0} onClick={()=>setPage(page-1)}>{t('previous')}</button>
-        <bdi>{(page+1).toLocaleString(lang)}</bdi>
+        <bdi dir="ltr">{(page+1).toLocaleString(lang,{numberingSystem:'latn'})}</bdi>
         <button type="button" disabled={!matrix.more} onClick={()=>setPage(page+1)}>{t('next')}</button>
       </div>}
     </>}
   </details>;
 }
 
-export function PlanningChangeoverAdvice({factory,item,line,start,baseline,t,lang}:Pick<FeatureProps,'t'|'lang'> &
-  {factory:string;item:string;line:string;start:string|null;baseline:number|null}) {
+export function PlanningChangeoverAdvice({factory,item,line,start,baseline,showChangeover=true,t,lang}:Pick<FeatureProps,'t'|'lang'> &
+  {factory:string;item:string;line:string;start:string|null;baseline:number|null;showChangeover?:boolean}) {
   const query=new URLSearchParams({factory,item});
+  if(line&&start){query.set('restart','1');query.set('line',line);query.set('start',start);}
   const source=useHistoryData<PlanningAdvice>('/api/aps-changeover/estimate?'+query,'');
   return <PlanningChangeoverAdvisoryPanel data={source.data} loading={source.loading} error={source.error} reload={source.reload}
-    {...{line,start,baseline,t,lang}}/>;
+    {...{line,start,baseline,showChangeover,t,lang}}/>;
 }
 
-export function PlanningChangeoverAdvisoryPanel({data,loading=false,error='',reload,line,start,baseline,t,lang}:
+const restartStates:Record<string,string>={
+  observedRestart:'restartObserved',confirmedStartup:'restartStartupObserved',continuousCurrentRun:'restartContinuous',
+  verifiedFutureContextRequired:'restartFutureUnknown',restartEvidenceIncomplete:'restartEvidenceIncomplete',
+  maintenanceHold:'restartMaintenanceHold',physicalStopOpen:'restartPhysicalStopOpen',
+  physicalEvidenceUnavailable:'restartEvidenceIncomplete',outsidePilot:'changeoverOutsidePilot',
+  sequenceAmbiguous:'changeoverPredecessorUnknown',planUnverified:'changeoverPlanChanged',planChanged:'changeoverPlanChanged',
+};
+const restartLabels:Record<RestartMetric,string>={elapsed_to_stability:'restartElapsed',line_blocked:'restartBlocked',scrap:'restartScrap'};
+const restartReadiness:Record<string,string>={verifiedEvidenceRequired:'restartEvidenceIncomplete',approvedPolicyRequired:'restartPolicyRequired',
+  comparableBaselineRequired:'restartBaselineRequired',engineeringStandard:'changeoverAdvisoryEngineering',
+  qualifiedEstimateRequired:'changeoverNoQualifiedEvidence',readyForEngineeringReview:'restartReadyForReview',
+  reassessmentRequired:'changeoverReviewDue'};
+
+export function RestartPlanningSummary({advice,t,lang}:Pick<FeatureProps,'t'|'lang'>&{advice:RestartAdvice}) {
+  const relevant=restartMetrics.filter(metric=>advice.readiness?.[metric]);
+  const blocked=advice.conflict?.reason==='blockedExceedsElapsed';
+  const duration=(value:string|null|undefined)=>value==null?null:formatChangeoverDuration(value,lang,true);
+  const basic=duration(advice.basicSeconds);
+  return <section className="planning-support changeover-advice restart-planning-advice" aria-label={t('restartPlanningTitle')}>
+    <div className="changeover-advice-heading">
+      <h3>{t('restartPlanningTitle')}</h3>
+      <small className="changeover-chip" data-tone={blocked?'review':'neutral'}>{t(restartStates[advice.state]??'restartFutureUnknown')}</small>
+    </div>
+    <small className="changeover-advice-fallback">{t('changeoverBasicInUse')} {basic!==null&&<bdi dir="ltr">{basic}</bdi>}</small>
+    {blocked&&<p role="status">{t('restartTimeConflict')}</p>}
+    <dl className="fl-operational-metrics">
+      {restartMetrics.map(metric=>{
+        const reading=advice.metrics?.[metric];
+        const state=advice.readiness?.[metric];
+        const coverage=advice.coverage?.[metric];
+        const value=reading&&(metric==='scrap'?`${reading.value} ${t('lossKg')}`:duration(reading.value));
+        const invalidated=state==='reassessmentRequired'||coverage==='invalidated';
+        const zero=!!value&&/^0(?:\.0+)?$/.test(reading?.value??'');
+        return <OperationalMetric key={metric} label={t(restartLabels[metric])} value={value||t('changeoverValueUnknown')}
+          unknown={!value} tone={invalidated?'warning':reading?.source==='learned'?'success':reading?'info':'neutral'}
+          detail={<>
+            {reading&&<span>{t(reading.source==='engineering'?'changeoverSourceEngineering':'changeoverSourceLearned')}</span>}
+            {zero&&<span>· {t('restartApprovedZero')}</span>}
+            {invalidated&&<span>{t('changeoverAdvisoryInvalidated')}</span>}
+            {!reading&&!invalidated&&state&&<span>{t(restartReadiness[state]??'changeoverValueUnknown')}</span>}
+            {reading&&state==='readyForEngineeringReview'&&<span>· {t('restartReadyForReview')}</span>}
+          </>}/>;
+      })}
+    </dl>
+    <details>
+      <summary>{t('changeoverAdvisoryDetails')}</summary>
+      <div className="changeover-advice-body">
+        <p>{t('restartCapacityScope')}</p>
+        {advice.predecessor&&<small>{t('restartPreviousOrder')} <bdi>{advice.predecessor}</bdi></small>}
+        {advice.plannedGapSeconds!=null&&<small>{t('restartPlannedGap')} <bdi>{duration(advice.plannedGapSeconds)}</bdi></small>}
+        {advice.stopDurationSeconds!=null&&<small>{t('restartObservedStop')} <bdi>{duration(advice.stopDurationSeconds)}</bdi></small>}
+        {relevant.map(metric=><small key={metric}>{t(restartLabels[metric])} · {t(restartReadiness[advice.readiness?.[metric]??'']??'changeoverValueUnknown')}</small>)}
+      </div>
+    </details>
+  </section>;
+}
+
+export function PlanningChangeoverAdvisoryPanel({data,loading=false,error='',reload,line,start,baseline,showChangeover=true,t,lang}:
   Pick<FeatureProps,'t'|'lang'> & {data:PlanningAdvice|null;loading?:boolean;error?:string;reload?:()=>void;
-    line:string;start:string|null;baseline:number|null}) {
+    line:string;start:string|null;baseline:number|null;showChangeover?:boolean}) {
   const result=!loading&&data?.available?data.advisory:null;
   const scopeChanged=result?.state==='resolved'&&(result.line!==line||Date.parse(result.planned_start??'')!==Date.parse(start??''));
   const resolution=scopeChanged?'planChanged':result?.state;
@@ -125,7 +191,10 @@ export function PlanningChangeoverAdvisoryPanel({data,loading=false,error='',rel
     fallback[resolution??'']??'changeoverBasicInUse';
   const usesBasic=available.length<2;
   const basicTime=!loading&&!available.includes('time')&&baseline!==null?formatChangeoverDuration(baseline,lang):null;
-  return <section className="planning-support changeover-advice" aria-label={t('changeoverAdvisoryTitle')}>
+  const restart=data?.available&&!loading?data.restart:undefined;
+  const matchingRestart=restart&&(!restart.line||restart.line===line)&&(!restart.plannedStart||
+    Date.parse(restart.plannedStart)===Date.parse(start??''));
+  return <>{showChangeover&&<section className="planning-support changeover-advice" aria-label={t('changeoverAdvisoryTitle')}>
     <div className="changeover-advice-heading">
       <strong>{t('changeoverAdvisoryTitle')}</strong>{' '}
       <small className="changeover-chip" data-tone={available.length?'ready':'neutral'} role="status">{t(status)}</small>
@@ -152,7 +221,7 @@ export function PlanningChangeoverAdvisoryPanel({data,loading=false,error='',rel
         <small>{t('changeoverAdvisoryScope')}</small> {resolution==='resolved'&&reload&&<button type="button" onClick={reload}>{t('refresh')}</button>}
       </div>
     </details>}
-  </section>;
+  </section>}{matchingRestart&&<RestartPlanningSummary advice={restart} {...{t,lang}}/>}</>;
 }
 
 export default function ChangeoverAdvisory({factory,t,lang}:Pick<FeatureProps,'t'|'lang'> & {factory:string}) {
