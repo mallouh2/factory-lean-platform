@@ -12,6 +12,7 @@ import {createLeanComparisonHandler} from '../../supabase/functions/lean-compari
 import {createLossEstimateHandler} from '../../supabase/functions/save-production-loss-estimate/handler.mjs';
 import {createChangeoverEstimateHandler} from '../../supabase/functions/aps-changeover-estimate/handler.mjs';
 import {shadowScope,shadowCapture} from '../../src/services/aps2-local-read.mjs';
+import {demandCoverageScope,demandCoverageSelect,reconcileDemandCoverage} from '../../src/services/aps3a-coverage.mjs';
 import {evaluatePlanningShadow,recommendationVersions} from '../../src/services/aps2-shadow.mjs';
 const runtimePath=process.argv[2];if(!runtimePath)throw Error('Explicit disposable runtime required');
 const config=JSON.parse(fs.readFileSync(runtimePath,'utf8').replace(/^\ufeff/,''));
@@ -107,6 +108,28 @@ const server=createServer(async(req,res)=>{try{
  }
  if(url.pathname==='/auth/v1/user'&&req.method==='GET')return json(user(identity.account));
  if(url.pathname==='/auth/v1/logout'&&req.method==='POST'){sessions.delete(identity.claims.session_id);return json({})}
+ if(url.pathname==='/rest/v1/rpc/aps_phase3a_demand_coverage'&&req.method==='POST'){
+  if(process.env.APP_ENV!=='development'||config.applicationPort!==29721||config.databasePort!==29719)
+   return json({code:'42501',message:'Canonical demand coverage scope required'},403);
+  const scope=demandCoverageScope(args),factory=quote(scope.factory);
+  const captured=await sql(`begin isolation level repeatable read read only;
+    ${databaseGuard(config)}set local statement_timeout='8s';set local lock_timeout='2s';set local timezone='UTC';
+    do $coverage$begin
+      if (pg_control_system()).system_identifier::text<>'7705305281178211340' then
+        raise exception 'Canonical demand coverage cluster required' using errcode='42501';
+      end if;
+      perform set_config('request.jwt.claim.sub',${quote(identity.account.id)},true);
+      perform set_config('request.jwt.claim.role','authenticated',true);
+      perform set_config('request.jwt.claims',${quote(JSON.stringify(identity.claims))},true);
+      perform private.require_permission(${factory}::uuid,'factory','view');
+      perform private.require_permission(${factory}::uuid,'orders','view');
+      perform private.require_permission(${factory}::uuid,'warehouse','view');
+      perform private.require_permission(${factory}::uuid,'sales_orders','view');
+    end$coverage$;
+    ${demandCoverageSelect(scope)};
+    rollback;`);
+  return json(reconcileDemandCoverage(JSON.parse(captured)));
+ }
  if(url.pathname==='/rest/v1/rpc/aps_phase2_shadow'&&req.method==='POST'){
   const scope=shadowScope(args);
   if(process.env.APP_ENV!=='development'||config.applicationPort!==29721||config.databasePort!==29719)

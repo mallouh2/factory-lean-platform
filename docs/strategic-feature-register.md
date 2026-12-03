@@ -12,6 +12,14 @@ The owner accepted [Phase 1C changeover standards and continuous learning](aps-p
 
 Accepted startup/restart standards and finite-capacity scheduling supply controlled evidence for future FL-SF-01, FL-SF-03, FL-SF-05 and FL-SF-12 work. These foundations preserve prospective versus observed evidence, independent feasibility checking and explicit approval. They do not implement the 18 separate objectives or authorize Phase 3. Plant qualification, uncertainty inputs and solver scalability beyond the tested envelope stay open. [APS roadmap](smart-planning-aps-roadmap.md)
 
+## APS Phase 3 design review
+
+The 3 December 2026 [design](aps-phase-3-design.md) records proposed dependencies and controlled reference cases. FL-SF-01 may reuse same-input schedule, occupancy and capital comparisons. FL-SF-02 and FL-SF-03 may reuse qualified demand uncertainty, dated shortage evidence and scenario checks. FL-SF-04 may reuse the evidence gate for optional stock opportunities without equating them with verified Lean improvements. FL-SF-12 may reuse versioned evidence, stockout/missingness and cost readiness. FL-SF-16 may reuse links from approved material availability to bounded lot and run proposals. The other registered objectives retain their existing scopes and gates. These connections are design proposals. Live data readiness, separate feature implementation and activation remain open.
+
+### Future Phase 3E dependency · Recovery-aware demand coverage
+
+[Phase 3E recovery requirements](aps-phase-3-design.md#phase-3e--recovery-aware-demand-coverage) extend FL-SF-01 with same-input recovery versus replacement options, FL-SF-02 and FL-SF-03 with verified release and due-date feasibility, FL-SF-08 and FL-SF-11 with approved rework and lot lineage, and FL-SF-12 and FL-SF-16 with supply certainty and dated material checks. Compare eligible finished stock, existing incoming supply, feasible unfinished completion, Quality-approved rework and replacement subject to service, costs, space and capital. Each link is a future dependency within the existing feature scope.
+
 ## A. Operations Research and decision support
 
 ### FL-SF-01 — What-If Analysis (priority)

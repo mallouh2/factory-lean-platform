@@ -29,6 +29,7 @@ import MaintenanceTimelineBlock from './MaintenanceTimelineBlock';
 import { useOperationalPlanningBoard } from './useOperationalPlanningBoard';
 import ChangeoverAdvisory,{PlanningChangeoverAdvice} from './ChangeoverAdvisory';
 import PlanningAdvisory from './PlanningAdvisory';
+import DemandCoverage from './DemandCoverage';
 import {
   capableCenters, capableLines, deadlineStatus, durationMs, finishAfterWorkingMs, firstAvailable, freeGaps, lineCapacity,
   isScheduled, panViewStart, workingCalendar, workingSegments, wheelViewStart,
@@ -869,6 +870,9 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
     {s.factory?.id&&['factory','orders','maintenance','warehouse','sales_orders'].every(module=>can(module,'view'))&&
       <PlanningAdvisory key={String(s.factory.id)} factory={String(s.factory.id)} zone={zone} t={t} lang={lang}
         lines={lines} orders={orders} focusLine={lineFilter} canEdit={canEdit}/>}
+    {process.env.NEXT_PUBLIC_SUPABASE_URL==='http://127.0.0.1:29720'&&s.factory?.id&&
+      ['factory','orders','warehouse','sales_orders'].every(module=>can(module,'view'))&&
+      <DemandCoverage key={`demand-coverage-${String(s.factory.id)}`} factory={String(s.factory.id)} zone={zone} products={products} t={t} lang={lang}/>}
     <div className="planning-filters">
       <label>{t("line")} <select value={lineFilter} onChange={(event) => setLineFilter(event.target.value)}>
         <option value="">{t("all")}</option>{lines.filter((line) => !line.archived).map((line) =>

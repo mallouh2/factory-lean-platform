@@ -57,7 +57,16 @@ Use [approved application UI](APPROVED_APPLICATION_UI.md), the [live tokens](../
 | Production progress and current execution | [Factory Floor](../../src/features/FactoryFloorV2.tsx). Retain authoritative planned and actual totals, status and readiness. |
 | Selection, tables, search, forms and dialogs | [Shared UI](../../src/components/ui.tsx), [Planning workbench](../../src/features/ProductionPlanning.tsx) and the advisory scope selector. |
 | Review, evidence and approvals | [Planning advisory](../../src/features/PlanningAdvisory.tsx), the existing decision form and Planning History in the order editor. |
+| Operational quantity reconciliation and drill-down | [Demand Coverage](../../src/features/DemandCoverage.tsx) in [Planning](http://127.0.0.1:29721/?view=planning&coverage=c785063a-2e2c-4eba-a081-53beb4921d3c), using `OperationalMetric`, a compact totals table and inline order evidence. See the [reconciliation pattern](#operational-quantity-reconciliation-and-drill-down). |
 | Loss signals and improvement evidence | Reuse Lean and Downtime patterns. Distinguish Pareto frequency and impact and show exposure limitations. |
+
+### Operational quantity reconciliation and drill-down
+
+- Lead with large summary metrics for the decision, including the exact quantity and unit, the supported share when the denominator is comparable, and any unverified conclusion. Report timing confidence separately.
+- Use a proportional bar for mutually exclusive quantities. Show the quantities in text and conserve the denominator. Apply semantic emphasis with a named discrepancy and its exact value. Use an explicit zero when observed and unknown when supporting evidence is missing.
+- Use a compact table for recurring operational records. Keep the visible reference, linked quantity, supported quantity, discrepancy, status and relevant timing scannable. Include totals for the same population and unit. Keep historical rows with zero current coverage outside current supply totals.
+- Provide one keyboard- and touch-accessible disclosure per record. Use a visible control, expanded state and focus indicator. Keep customer links, posted receipts, target revisions and timing limitations in the selected record. Use grouped quantities or short evidence tables in place of undifferentiated lists.
+- Preserve table headers and numeric associations at narrow widths, with the reference and status first. Use locale-appropriate short labels and units, Western digits and isolated numeric runs and references in RTL. Verify populated desktop and mobile layouts, keyboard operation and reduced motion.
 
 ### APS visual reference evidence
 
