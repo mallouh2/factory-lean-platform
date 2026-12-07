@@ -13,6 +13,10 @@ import {createLossEstimateHandler} from '../../supabase/functions/save-productio
 import {createChangeoverEstimateHandler} from '../../supabase/functions/aps-changeover-estimate/handler.mjs';
 import {shadowScope,shadowCapture} from '../../src/services/aps2-local-read.mjs';
 import {demandCoverageScope,demandCoverageSelect,reconcileDemandCoverage} from '../../src/services/aps3a-coverage.mjs';
+import {historyBrowse,historyScope,nativeHistorySql} from '../../src/services/aps3b-native.mjs';
+import {demandEvidenceScope,readDemandEvidence} from '../../src/services/aps3b-analysis-evidence.mjs';
+import {withDemandEvidenceConnection} from './demand-evidence-connection.mjs';
+import {confirmImportFile} from '../../src/services/aps3b-import.mjs';
 import {evaluatePlanningShadow,recommendationVersions} from '../../src/services/aps2-shadow.mjs';
 const runtimePath=process.argv[2];if(!runtimePath)throw Error('Explicit disposable runtime required');
 const config=JSON.parse(fs.readFileSync(runtimePath,'utf8').replace(/^\ufeff/,''));
@@ -87,13 +91,52 @@ async function rpc(name,args,raw,identity,isGet=false){
 }
 // Suppress set_config row output without a platform-specific psql output path.
 async function transaction(identity,query){return sql(`begin;${databaseGuard(config)}do $$begin perform set_config('request.jwt.claim.sub',${quote(identity.account.id)},true);perform set_config('request.jwt.claim.role','authenticated',true);perform set_config('request.jwt.claims',${quote(JSON.stringify(identity.claims))},true);end$$;set local role authenticated;${query};commit;`)}
+
+function historyReadGuard(identity,factory){
+ return `${databaseGuard(config)}set local statement_timeout='10s';set local lock_timeout='2s';set local timezone='UTC';
+    do $history$begin
+      if (pg_control_system()).system_identifier::text<>'7705305281178211340' then
+        raise exception 'Canonical demand history cluster required' using errcode='42501';
+      end if;
+      perform set_config('request.jwt.claim.sub',${quote(identity.account.id)},true);
+      perform set_config('request.jwt.claim.role','authenticated',true);
+      perform set_config('request.jwt.claims',${quote(JSON.stringify(identity.claims))},true);
+      perform private.require_permission(${factory},'factory','view');
+      perform private.require_permission(${factory},'sales_orders','view');
+    end$history$;`;
+}
+
+let evidenceReaders=0;
+async function captureDemandEvidence(scope,identity){
+ if(evidenceReaders>=2)return {status:'incomplete',scope,reason:'historyEvidenceBusy'};
+ evidenceReaders++;
+ try{
+  const pgArgs=['-X','-qAt','-w','-h','127.0.0.1','-p',String(config.databasePort),'-U','quality_fixture',
+    '-d',config.database,'-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose'];
+  return await withDemandEvidenceConnection(path.join(config.bin,'psql.exe'),pgArgs,async query=>{
+   await query(`begin isolation level repeatable read read only; ${historyReadGuard(identity,`${quote(scope.factory)}::uuid`)}`);
+   const result=await readDemandEvidence(query,scope);
+   await query('rollback;');
+   return result;
+  });
+ }catch(error){
+  if(error.message==='historyEvidenceTimeout'||/ERROR:\s+57014:/.test(error.message))
+   return {status:'incomplete',scope,reason:'historyEvidenceTimeout'};
+  if(/ERROR:\s+55P03:/.test(error.message))return {status:'incomplete',scope,reason:'historyEvidenceBusy'};
+  if(error.message==='historyEvidenceLimit')return {status:'incomplete',scope,reason:error.message};
+  throw error;
+ }finally{
+  evidenceReaders--;
+ }
+}
 const server=createServer(async(req,res)=>{try{
  assert.equal(req.socket.remoteAddress,'127.0.0.1');const url=new URL(req.url,backendOrigin);res.setHeader('Cache-Control','private, no-store');
  const json=(value,status=200)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(value))};
  if(req.method==='OPTIONS'){res.writeHead(204,{'Access-Control-Allow-Origin':appOrigin,'Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info','Access-Control-Allow-Methods':'GET,POST,OPTIONS'});return res.end()}
  if(url.pathname==='/health')return json({fixture:true,host:'127.0.0.1',databasePort:config.databasePort,counts,rpcs:[...rpcNames]});
  if(req.headers.apikey!==key)return json({error:'invalid_api_key'},401);
- let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>100000)throw Error('Bounded request exceeded')}
+ const requestLimit=url.pathname==='/rest/v1/rpc/aps_demand_import_stage'?950000:100000;
+ let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>requestLimit)throw Error('Bounded request exceeded')}
  const args=raw?JSON.parse(raw):{},identity=authenticated(req);
  if(url.pathname==='/auth/v1/token'&&req.method==='POST'){
   counts.auth++;let account,session;
@@ -108,6 +151,46 @@ const server=createServer(async(req,res)=>{try{
  }
  if(url.pathname==='/auth/v1/user'&&req.method==='GET')return json(user(identity.account));
  if(url.pathname==='/auth/v1/logout'&&req.method==='POST'){sessions.delete(identity.claims.session_id);return json({})}
+ if(url.pathname==='/rest/v1/rpc/aps_demand_import_stage'){
+  if(req.method!=='POST'||process.env.APP_ENV!=='development'||config.applicationPort!==29721||config.databasePort!==29719)
+   return json({code:'42501',message:'Canonical demand history scope required'},403);
+  const factory=historyScope(args.p_factory,null).factory;
+  const permitted=await transaction(identity,`select public.can_access(${quote(factory)}::uuid,'sales_orders','edit')`);
+  if(permitted!=='t')return json({code:'42501',message:'Permission denied'},403);
+  if(typeof args.p_name!=='string'||typeof args.p_file!=='string'||args.p_file.length>350000||
+    !/^[A-Za-z0-9+/]+={0,2}$/.test(args.p_file))return json({code:'22023',message:'historyFileInvalid'},400);
+  await confirmImportFile(args.p_name,Buffer.from(args.p_file,'base64'),args.p_setup,args.p_review);
+ }
+ if(url.pathname==='/rest/v1/rpc/aps_phase3b_evidence'&&req.method==='POST'){
+  if(process.env.APP_ENV!=='development'||config.applicationPort!==29721||config.databasePort!==29719)
+   return json({code:'42501',message:'Canonical demand history scope required'},403);
+  const scope=demandEvidenceScope(args);
+  return json(await captureDemandEvidence(scope,identity));
+ }
+ if(url.pathname==='/rest/v1/rpc/aps_phase3b_context'&&req.method==='POST'){
+  if(process.env.APP_ENV!=='development'||config.applicationPort!==29721||config.databasePort!==29719)
+   return json({code:'42501',message:'Canonical demand history scope required'},403);
+  if(Object.keys(args).some(key=>!['factory','origin','source','browse'].includes(key))||
+     args.source!=null&&(typeof args.source!=='string'||args.source.length>100))
+   return json({code:'22023',message:'historyInvalidScope'},400);
+  const scope=historyScope(args.factory,args.origin),factory=quote(scope.factory)+'::uuid';
+  const browse=historyBrowse(args.browse);
+  const installed=await sql("select to_regclass('private.aps_demand_native_identity') is not null") === 't';
+  const source=args.source==null?'null':quote(args.source);
+  const at=scope.origin?quote(scope.origin)+'::timestamptz':'statement_timestamp()';
+  const capture=await sql(`begin isolation level repeatable read read only;
+    ${historyReadGuard(identity,factory)}
+    select (${nativeHistorySql(scope.factory,scope.origin,installed,browse)})
+      || jsonb_build_object('installed',${installed},'canEdit',private.has_permission(${factory},'sales_orders','edit'),
+        'canApprove',private.has_permission(${factory},'sales_orders','approve'),
+        'today',(select (statement_timestamp() at time zone timezone)::date from public.factories where id=${factory}),
+        'products',(select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'code',p.code,'unit',p.stock_unit,
+          'length',p.piece_length_m::text,'parent',p.length_parent_id) order by p.code,p.id),'[]')
+          from public.products p where ${!scope.origin} and p.factory_id=${factory} and p.stage='finished' and p.product_kind='FINISHED_PRODUCT'))
+      ${installed?`|| public.aps_demand_import_read(${factory},${at},${source},null)`:"|| '{\"batches\":[],\"imported\":[],\"importKeys\":[]}'::jsonb"};
+    rollback;`);
+  return json(JSON.parse(capture));
+ }
  if(url.pathname==='/rest/v1/rpc/aps_phase3a_demand_coverage'&&req.method==='POST'){
   if(process.env.APP_ENV!=='development'||config.applicationPort!==29721||config.databasePort!==29719)
    return json({code:'42501',message:'Canonical demand coverage scope required'},403);

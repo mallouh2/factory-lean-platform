@@ -137,3 +137,37 @@ console.log('Phase 3 synthetic reference checks passed (R01–R14).');
 ```
 
 R04 and R11 include specification outcomes for unavailable evidence. The numerical harness checks their arithmetic and states where applicable. R06 uses a manufactured quantity already posted before expiry as a fixture input. The counter, approvals, warehouse postings, protected schedules and worker were outside the experiments.
+
+## Phase 3B forecasting reference cases
+
+The independent calculation file imports only Node assertions. Run `node docs/aps-phase-3b-reference-checks.mjs` in the repository. All 14 cases passed on 3 December 2026. They verify design arithmetic and evidence boundaries on fixed synthetic inputs only. They establish no factory forecast, preferred production method, approval threshold or readiness.
+
+| Case | Independent result and acceptance |
+| --- | --- |
+| B01 · Stable | Flat observations of 10 give naïve, two-period average and SES of 10. Holdout MAE is 0 and MASE is unavailable because the training scale is zero. |
+| B02 · Trend | From 4, 7, 10, 13, a fixed two-step level forecast gives MAE 4.5 against 16, 19. The exact Holt linear-limit example gives 16, 19 and MAE 0. This verifies horizon arithmetic without comparing calibrated models. |
+| B03 · Seasonal | Train with two four-bucket cycles and evaluate a later full cycle. Seasonal naïve MAE is 1 and level naïve MAE is 5.5. Buckets are synthetic calendar periods. |
+| B04 · Intermittent | Three positives across eight exposed periods give ADI 2.667 and positive-size CV² 0.04 with the sample variance. Started at size 8, interval 2 and probability 0.5 after the first event; α and β are 0.5. Croston 3.6364, SBA 2.7273 and TSB 5.703125 are point rates. A single fixture cannot select a winner. |
+| B05 · Long zero run | From occurrence 0.5 and size 10, six verified zeros give a conditional rate of 0.078125. An unobserved seventh bucket provides no probability-update evidence. Withhold qualification over the incomplete span. |
+| B06 · Insufficient | One 90 m observed booking bucket surrounded by missing exposure supplies zero usable holdouts and zero verified zero-demand buckets. Keep confirmed-only. |
+| B07 · Cold start | An approved comparable in pieces scaled by 0.5 gives 20, 15 and 25 pieces as a scenario. Withhold the unapproved or incompatible-meter case. |
+| B08 · Limited availability | Confirmed 15 and shipped 8 gives 7 confirmed unfulfilled. Eight shipped does not measure customer demand. Demand lost before confirmation is unknown. |
+| B09 · Whole-bucket match and supply | Gross 100. The 15 fulfilled and 45 open represented units consume 60. Residual is 40. Add 45 open represented and 10 open exceptional for 95 total remaining. Confirmed 55 partitions into 20 stock, 25 incoming, 6 verified uncovered and 4 unverified. A further 5 free dated stock and 5 incoming cover residual once, leaving 30 potential replenishment. Exact net remains unknown. |
+| B10 · Boundaries | Gross forecasts 100 and 90 with represented orders 120 and 40 yield same-bucket residuals 0 and 50, gross planning demand 210. A separately approved forward scenario could consume only 20 more in the second bucket, leaving 30 and total 190. The original order dates do not move. Without elapsed-bucket exposure, residual is unavailable. |
+| B11 · Accuracy and uncertainty | Actuals 0, 10, 0, 10 and predictions 2, 6, 1, 8 give MAE 2.25, MASE 0.421875 on the frozen training scale, WAPE 45%, bias −0.75 and WAPE unavailable for all-zero actuals. Intervals contain 3 of 4 actuals with mean width 5. Treating predictions as independent per-period available stock with no carry gives unit fill 70%, illustrating that point accuracy and service differ. |
+| B12 · Exceptional correction | Observed total 70 remains preserved. A documented 30-unit exception approved at origin 5 leaves 40 routine units and a routine mean of 10. At origin 4 the exception classification was unknown and the input mean remains 17.5. |
+| B13 · Rolling and later corrections | A correction backdated to period 1 but recorded in period 4 changes the visible amount from 10 to 18 only at origin 4. A separate naïve rolling sequence predicts 12 and 14 against later 14 and 16, with MAE 2. |
+| B14 · Evidence precision | For all successes in independent Bernoulli blocks at a one-sided 95% confidence level, the lower bound is `0.05^(1/n)`. At 13 hits it is below 0.80 and at 14 it is 0.8074. Dependence and any miss change that inference. This is a sensitivity illustration. |
+
+[Executable independent checks](aps-phase-3b-reference-checks.mjs) · [Forecasting model and governance design](aps-phase-3b-forecasting-design.md)
+
+### Phase 3B.1 historical evidence references
+
+| Case | Result |
+| --- | --- |
+| B15 · Revised demand and partial shipment | 100 m becomes 80 m after amendment. Two linked shipments of 10 and 20 m leave 50 m open. After cancellation, 30 m remains realized historical demand and 0 m remains open. |
+| B16 · Native precedence and replay | Native 30 m plus a separate imported 20 m gives 50 m. An overlapping native copy and a repeated import identity add zero. |
+| B17 · Visibility and withdrawal | At successive origins observe unknown, 100, 80 and unknown. A later approval is invisible earlier. Withdrawing a superseding correction does not restore the older revision. |
+| B18 · Unit and observation granularity | 18 m converts to 3 pieces for the exact 6 m cut SKU. 19 m is incompatible. A 120 m monthly total stays monthly. Verified weekly zero is distinct from an unobserved week and a 15 m censored observation. |
+
+These cases use independent arithmetic. The [rollback suite](../tests/aps3b-history-local.mjs) exercises the actual native replay and analytical database functions. The cases establish software behavior and do not qualify a factory forecast.

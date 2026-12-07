@@ -38,6 +38,14 @@ This sequence needs no automatic reordering. A dependency from a later phase can
 
 The owner authorized discovery. The [review design](aps-phase-3-design.md), [source and data-readiness audit](aps-phase-3-data-audit.md), [independent reference cases](aps-phase-3-reference-calculations.md), [model register](mathematical-model-register.md#phase-3-design-review-registry) and [research sources](scientific-reference-register.md#phase-3-discovery-references) record the result. Phase 3 proposes confirmed-demand netting, stock-first coverage, dated warehouse/capital checks, bounded optional lots and reuse of Phase 2 dispatch and scheduling. D6 and D7 proposals retain earlier approved policy and await owner review. The canonical runtime was offline during this discovery. Live data readiness, implementation, migrations, activation, operations and checkpoint approvals retain their separate gates.
 
+### Phase 3B forecasting design · ready for review
+
+The [read-only demand audit](aps-phase-3-data-audit.md#phase-3b-demand-history-audit), [forecasting design and D7 decisions](aps-phase-3b-forecasting-design.md), and [independent B01–B14 cases](aps-phase-3-reference-calculations.md#phase-3b-forecasting-reference-cases) establish the next design handoff. APS1B-PIPE has one booking day and no eligible holdouts. Keep confirmed-only planning until a qualified plant cohort exists. Review the source and ownership proposal, qualification and expiry policy, analytical import approvals and same-bucket match rule before approving implementation. Phase 1C registration and Phase 1D numerical policy retain their separate gates.
+
+### Phase 3B.1 historical foundation · final owner review
+
+[Phase 3B.1 implementation and installed migration](aps-phase-3b1-history-foundation.md) covers versioned Sales demand, spreadsheets, reconciliation, approval and withdrawal. The canonical fixture stays confirmed-only. The owner approved weekly buckets, a configurable 12-week initial horizon and weekly review. Isolated synthetic evidence may support an independently authorized Phase 3B.2 development and verification slice. Genuine plant evidence and approved qualification policies govern plant qualification and operational Planning influence.
+
 ## Phase 1D and Phase 2 acceptance record
 
 The owner completed the combined visual review. These links retain the walkthrough and evidence. Open the walkthrough and use **Review case** to step through evidence and learning, qualification and publication, scrap-only adoption, and correction with Basic Planning fallback. Review elapsed-to-stability, physical blocked time and scrap separately. Select **Overlapping startup and changeover** to inspect combined occupancy. [English walkthrough](http://127.0.0.1:29721/aps-changeover-demo?view=restart&case=lifecycle&lang=en) · [Arabic RTL walkthrough](http://127.0.0.1:29721/aps-changeover-demo?view=restart&case=lifecycle&lang=ar)

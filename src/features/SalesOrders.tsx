@@ -6,6 +6,7 @@ import { Dialog, Field, formatTime, localName } from '@/components/ui';
 import ProductIdentity from '@/components/ProductIdentity';
 import { formatLocalInput, localDateTimeToUtc } from '@/utils/manufacturing.mjs';
 import { useFulfillment, type SalesLine, type SalesOrder } from './useFulfillment';
+import DemandHistory from './DemandHistory';
 
 type DraftLine = { product_id: string; quantity: string; unit: string; piece_length_m: string; release_when_ready: boolean };
 const emptyLine = (): DraftLine => ({ product_id: '', quantity: '', unit: '', piece_length_m: '', release_when_ready: false });
@@ -41,6 +42,9 @@ export default function SalesOrders({ snapshot: s, t, lang, command, can }: Feat
   const dates = () => ({ customer_reference: customer.trim(), requested_delivery: requested ? localDateTimeToUtc(requested, zone) : null,
     safety_buffer_days: Number(buffer), notes });
   return <section className="fulfillment-page" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+    {process.env.NEXT_PUBLIC_SUPABASE_URL==='http://127.0.0.1:29720'&&s.factory?.id&&
+      can('factory','view')&&can('sales_orders','view')&&
+      <DemandHistory key={String(s.factory.id)} factory={String(s.factory.id)} products={s.tables.products||[]} t={t} lang={lang}/>}
     <div className="fulfillment-tools"><p className="muted">{t('salesHelp')}</p>
       {can('sales_orders', 'create') && <button className="primary" onClick={() => {
         setCreating(true); setEditing(null); setCustomer(''); setRequested(''); setBuffer(String(s.factory?.delivery_buffer_days ?? 2)); setNotes(''); setLines([emptyLine()]); setNotice('');

@@ -58,6 +58,7 @@ Use [approved application UI](APPROVED_APPLICATION_UI.md), the [live tokens](../
 | Selection, tables, search, forms and dialogs | [Shared UI](../../src/components/ui.tsx), [Planning workbench](../../src/features/ProductionPlanning.tsx) and the advisory scope selector. |
 | Review, evidence and approvals | [Planning advisory](../../src/features/PlanningAdvisory.tsx), the existing decision form and Planning History in the order editor. |
 | Operational quantity reconciliation and drill-down | [Demand Coverage](../../src/features/DemandCoverage.tsx) in [Planning](http://127.0.0.1:29721/?view=planning&coverage=c785063a-2e2c-4eba-a081-53beb4921d3c), using `OperationalMetric`, a compact totals table and inline order evidence. See the [reconciliation pattern](#operational-quantity-reconciliation-and-drill-down). |
+| Guided data import | [Demand History](http://127.0.0.1:29721/?view=sales&history=1) in Sales. Use the [guided data-import pattern](#guided-data-import) for future imports. |
 | Loss signals and improvement evidence | Reuse Lean and Downtime patterns. Distinguish Pareto frequency and impact and show exposure limitations. |
 
 ### Operational quantity reconciliation and drill-down
@@ -67,6 +68,14 @@ Use [approved application UI](APPROVED_APPLICATION_UI.md), the [live tokens](../
 - Use a compact table for recurring operational records. Keep the visible reference, linked quantity, supported quantity, discrepancy, status and relevant timing scannable. Include totals for the same population and unit. Keep historical rows with zero current coverage outside current supply totals.
 - Provide one keyboard- and touch-accessible disclosure per record. Use a visible control, expanded state and focus indicator. Keep customer links, posted receipts, target revisions and timing limitations in the selected record. Use grouped quantities or short evidence tables in place of undifferentiated lists.
 - Preserve table headers and numeric associations at narrow widths, with the reference and status first. Use locale-appropriate short labels and units, Western digits and isolated numeric runs and references in RTL. Verify populated desktop and mobile layouts, keyboard operation and reduced motion.
+
+### Guided data import
+
+- Keep the ordinary records view usable on arrival. Offer one prominent import action. In the import flow, put file selection first, offer a blank template for real source data and label demonstration files as synthetic.
+- Number the steps and identify the current step with text and an accessible state. Preserve entered work when navigating Back. Offer recognizable column matches and unique authoritative product matches as reviewable suggestions. Flag uncertain matches and require review before validation. Distinguish dates present in the file from the explicitly confirmed source coverage period.
+- Summarize validation with interactive counts and text cues. Use success for passed validation, amber for mapping or review, red for rejected and neutral for duplicate. A proportional bar may summarize mutually exclusive categories that account for every row. Keep coverage gaps, verified zero, censored evidence and recorded demand distinct.
+- Show each affected source row, relevant original values, reason and remedy. Provide direct recovery where supported. Revalidate after any correction and preserve source lineage. Explain disabled actions beside their controls. Keep validation, saving for approval, publication and qualification visually distinct.
+- Support keyboard, touch, English and Arabic RTL at 390 px. Keep labels and visible focus when the table reflows. Use Western numerals and isolated references, and honor reduced-motion preferences.
 
 ### APS visual reference evidence
 
