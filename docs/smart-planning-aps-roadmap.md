@@ -42,9 +42,19 @@ The owner authorized discovery. The [review design](aps-phase-3-design.md), [sou
 
 The [read-only demand audit](aps-phase-3-data-audit.md#phase-3b-demand-history-audit), [forecasting design and D7 decisions](aps-phase-3b-forecasting-design.md), and [independent B01–B14 cases](aps-phase-3-reference-calculations.md#phase-3b-forecasting-reference-cases) establish the next design handoff. APS1B-PIPE has one booking day and no eligible holdouts. Keep confirmed-only planning until a qualified plant cohort exists. Review the source and ownership proposal, qualification and expiry policy, analytical import approvals and same-bucket match rule before approving implementation. Phase 1C registration and Phase 1D numerical policy retain their separate gates.
 
-### Phase 3B.1 historical foundation · final owner review
+### Phase 3B.1 historical foundation · checkpointed
 
 [Phase 3B.1 implementation and installed migration](aps-phase-3b1-history-foundation.md) covers versioned Sales demand, spreadsheets, reconciliation, approval and withdrawal. The canonical fixture stays confirmed-only. The owner approved weekly buckets, a configurable 12-week initial horizon and weekly review. Isolated synthetic evidence may support an independently authorized Phase 3B.2 development and verification slice. Genuine plant evidence and approved qualification policies govern plant qualification and operational Planning influence.
+
+### Phase 3B.2 native-first descriptive analysis
+
+The owner authorized descriptive demand analysis with weekly buckets and the existing shared worker. Optional imported and native evidence share the same typed, versioned read contract. Basic Planning starts immediately and remains available throughout evidence collection, descriptive analysis and future evaluation. The 30-day configurable readiness review establishes a review milestone. Future qualification, activation and automatic adoption retain distinct decisions. See the [permanent learning policy](operations-research-methodology.md#progressive-learning-and-safe-fallback) and [registered future work](strategic-feature-register.md#progressive-learning-follow-on-capabilities).
+
+The approved 3B.2 migration is installed locally. The shared worker automatically persisted 17 native-only scope results and preserved them across restart. APS1B-PIPE stays confirmed-only. [Local verification and evidence limits](aps-phase-3b-forecasting-design.md#phase-3b2-descriptive-demand--implementation-candidate)
+
+The native coverage and demand semantics correction is installed locally. The prospective source journal and native weekly eligibility reuse the shared worker. Gross bookings, as-of net orders, signed revision activity and requested delivery are shown separately. Compatible approved registration imports have their own descriptive population. Genuine source authority and elapsed eligible weeks remain prerequisites for live positive-coverage verification. Phase 3B.3 will compare gross bookings, net demand and requested-delivery forecasting targets under separate authorization before any target is selected. [Correction and evidence](aps-phase-3b-forecasting-design.md#native-coverage-and-order-registration-correction--awaiting-local-migration-approval)
+
+Phase 3B.3 begins after owner acceptance of 3B.2. Start with frozen chronological snapshots and explainable baseline comparisons, then use rolling-origin and later untouched holdout evidence. Genuine plant evidence governs qualification. Any forecast fitting, publication, Planning integration or operational use is a later authorized slice.
 
 ## Phase 1D and Phase 2 acceptance record
 

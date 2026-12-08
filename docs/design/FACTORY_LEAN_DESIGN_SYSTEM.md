@@ -16,6 +16,22 @@ Use the approved application design and existing tokens across departments. Hist
 - Keep the number of cards, charts, icons, colors, and nested scroll areas low. Use purposeful spacing and a clear reading order. Reduce unnecessary interactions and repeated manual entry by reusing verified context. Retain actions and confirmations required for operational safety.
 - Preserve accessible names, keyboard and touch access, readable contrast, accurate units and scales, and honest treatment of missing or uncertain data. Keep approved business rules, permissions, accounting, and functionality intact.
 
+#### Action first and results first
+
+Put the primary operational action in the initial view. Keep analysis, administration, and configuration behind intentional navigation or disclosure. Lead analytical views with outcomes people can act on, understandable charts, and measures relevant to their work. Keep models, statistical calculations, diagnostics, and detailed provenance on demand. Show decision explanations, blockers, uncertainty, and evidence limitations where they affect action.
+
+| Audience | Information to lead with |
+| --- | --- |
+| Technicians | Current tasks, next permitted actions, and blocking reasons |
+| Engineers and planners | Recommended decisions, constraints, operational explanations, and improvement opportunities |
+| Managers | Performance, production losses, waste, delivery reliability, and improvement results |
+| Owners | Operational and financial benefits |
+| Technical specialists | Detailed calculations, model diagnostics, evidence provenance, and validation results |
+
+#### Outcome-oriented performance reporting
+
+Future performance views may report production time saved, reduced downtime, shorter changeovers and startups, reduced scrap and material waste, improved throughput and delivery reliability, better inventory utilization, reduced inventory holding requirements, released working capital, and verified financial benefits where measurable. Show baseline performance, expected improvement, realized improvement, measurement period, relevant operating context, and evidence limitations. Label simulation and estimates explicitly. Claim realized outcomes only from verified evidence. Apply the [strategic feature register](../strategic-feature-register.md#outcome-oriented-performance-reporting).
+
 #### Visual-first design acceptance checklist
 
 - Can users understand the current situation within a few seconds and recognize the required or next permitted action immediately?
@@ -80,6 +96,13 @@ Use [approved application UI](APPROVED_APPLICATION_UI.md), the [live tokens](../
 ### APS visual reference evidence
 
 Capture populated comparisons and lifecycle states on the canonical preview for English desktop, Arabic RTL desktop and narrow mobile. Review changes at realistic volumes and keep screenshots outside the application bundle. The approved application and F37 Gantt govern operational examples. Historical Figma and marketing concepts remain exploratory. See the [checkpoint visual references](references/APS-1D-2.md).
+
+### Learning readiness and demand evidence
+
+- Keep Basic workflows available from approved inputs and explain that ordinary operations collect evidence automatically. Offer historical imports as an independent option.
+- Distinguish evidence collection, available descriptive analysis, qualified forecasting and explicit operational activation. Show the current product or context, observed period, units, source, verified coverage and update state. Include the eligible denominator when stated and disclose limitations and provenance on demand.
+- Show true zero, missing, censored, unresolved and unfinished periods distinctly using labels and chart marks. Keep chronological gaps visible. Use the standard operational tokens and Western digits with isolated values in RTL. Represent an undefined measure as unavailable.
+- Use compact exception filters and distinguish evidence pending from stale analysis. Future activation review must disclose candidate behavior, approved settings, applicability, uncertainty, approval and fallback. Evidence review progress has no numerical completion or activation implication.
 
 ### One Order — One Visible Reference
 

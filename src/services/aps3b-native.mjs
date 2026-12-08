@@ -59,7 +59,7 @@ export function nativeHistorySql(factory, origin, captured=false, browse=null, a
     join public.fulfillment_commands c on (c.factory_id,c.result_id,c.operation)=(${f},s.id,'create')
     where s.factory_id=${f} and c.created_at<=clock.cutoff
   ), revisions as materialized (
-    select c.result_id sales,c.request_id,c.created_at known_at,c.payload->'changes' change
+    select c.result_id sales,c.request_id,c.created_at known_at,c.payload->'changes' change,c.payload->>'reason' reason
     from clock cross join public.fulfillment_commands c
     join orders o on o.id=c.result_id
     where (c.factory_id,c.operation)=(${f},'change') and c.created_at<=clock.cutoff
@@ -81,6 +81,7 @@ export function nativeHistorySql(factory, origin, captured=false, browse=null, a
     ${filters.length?`where ${filters.join(' and ')}`:''}
   ), state as (
     select l.*,coalesce(q.quantity,l.original_quantity) ordered,
+      ${analysis?'coalesce(initial.quantity,l.original_quantity) first_confirmed,':''}
       case when d.request_id is null then nullif(l.payload->>'requested_delivery','')::timestamptz
         else nullif(d.change->>'requested_delivery','')::timestamptz end due_at,
       coalesce(ship.quantity,0) shipped, coalesce(ship.events,'[]'::jsonb) shipment_events,
@@ -92,6 +93,12 @@ export function nativeHistorySql(factory, origin, captured=false, browse=null, a
       where r.sales=l.sales and a->>'id'=l.id::text and a ? 'quantity'
       order by r.known_at desc,r.request_id desc limit 1
     ) q on true
+    ${analysis?`left join lateral (
+      select (a->>'quantity')::numeric quantity from revisions r
+        cross join lateral jsonb_array_elements(coalesce(r.change->'lines','[]')) a
+      where r.sales=l.sales and r.known_at<=l.confirmed_at and a->>'id'=l.id::text and a ? 'quantity'
+      order by r.known_at desc,r.request_id desc limit 1
+    ) initial on true`:''}
     left join lateral (
       select r.request_id,r.change from revisions r where r.sales=l.sales and r.change ? 'requested_delivery'
       order by r.known_at desc,r.request_id desc limit 1
@@ -105,7 +112,7 @@ export function nativeHistorySql(factory, origin, captured=false, browse=null, a
     ) ship on true
     left join lateral (
       select bool_or(change->>'cancel'='true') cancelled,
-        jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id',request_id,'knownAt',known_at,'cancel',change->'cancel',
+        jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id',request_id,'knownAt',known_at,'reason',reason,'cancel',change->'cancel',
           'dueChanged',change ? 'requested_delivery','due',change->'requested_delivery',
           'quantity',(select a->'quantity' from jsonb_array_elements(coalesce(change->'lines','[]')) a
             where a->>'id'=l.id::text limit 1))) order by known_at,request_id) events
@@ -117,6 +124,7 @@ export function nativeHistorySql(factory, origin, captured=false, browse=null, a
       'recordedAt',x.known_at,'confirmedAt',x.confirmed_at,'due',((x.due_at at time zone cfg.zone)::date),
       'originalDue',nullif(x.payload->>'requested_delivery','')::timestamptz,
       'original',x.original_quantity::text,'ordered',case when x.mapped then x.ordered::text end,
+      ${analysis?"'firstConfirmed',case when x.mapped and x.confirmed_at is not null then x.first_confirmed::text end,":''}
       'demand',case when not x.mapped or x.confirmed_at is null or x.shipped>x.ordered then null
         when x.cancelled then x.shipped::text else x.ordered::text end,
       'open',case when not x.mapped or x.confirmed_at is null or x.shipped>x.ordered then null

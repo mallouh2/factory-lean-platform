@@ -12,6 +12,7 @@ const maxColumns = 32;
 export const historyFields = ['record_id','product','date','due','quantity','unit','state','revision','shipped','effective_date',
   'available_at','completeness','notes'];
 export const historyGrains = ['event','day','week','month'];
+export const historyDateBases = ['unknown','registration','delivery','sale','shipment'];
 const states = ['positive','zero','missing','censored','exceptional','unknown','confirmed','amended','cancelled','fulfilled','unfulfilled'];
 const eventStates = ['confirmed','amended','cancelled','fulfilled'];
 const quantityPattern = /^\d{1,12}(?:\.\d{1,6})?$/;
@@ -209,6 +210,7 @@ export function historyPreview(file, setup, context) {
   const sheet=file.sheets.find(value=>value.name===setup.sheet);
   const {grain,mapping,aliases,source,start,end}=setup;
   if(!sheet||!historyGrains.includes(grain)||typeof source!=='string'||!keyPattern.test(source)||
+     setup.dateBasis!==undefined&&!historyDateBases.includes(setup.dateBasis)||
      !validHistoryDate(start)||!validHistoryDate(end)||start>end||end>context.today||
      !mapping||typeof mapping!=='object'||!aliases||typeof aliases!=='object'||
      Object.keys(mapping).some(key=>!historyFields.includes(key))||
@@ -236,6 +238,7 @@ export function historyPreview(file, setup, context) {
        sourceAvailable&&(!timestamp.test(sourceAvailable)||!validHistoryDate(sourceAvailable.slice(0,10))||
          !Number.isFinite(Date.parse(sourceAvailable))||Date.parse(sourceAvailable)>Date.parse(context.asOf)))issues.push('historyDateInvalid');
     if(!states.includes(state)||grain!=='event'&&eventStates.includes(state)||
+       setup.dateBasis==='registration'&&['amended','cancelled','fulfilled','unfulfilled'].includes(state)||
        grain==='event'&&['zero','missing'].includes(state)||['exceptional','censored','unfulfilled'].includes(state)&&!notes||
        grain!=='event'&&(due||values('shipped'))||!['complete','partial','unknown'].includes(completeness)||
        state==='zero'&&(completeness!=='complete'||!notes)||['missing','unknown','censored'].includes(state)&&completeness==='complete')

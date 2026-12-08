@@ -55,7 +55,7 @@ function importedEvidenceSql(scope){
     jsonb_build_object('batchId',r.batch_id,'source',r.source,'record',r.record,'revision',r.revision,
       'product',r.product,'unit',r.unit,'grain',r.grain,'date',r.start_date,'end',r.end_date,'due',r.due_date,
       'quantity',r.quantity::text,'shipped',r.shipped::text,'state',r.state,'evidence',r.evidence,
-      'availableAt',r.approved_at,'coverageStart',b.setup->>'start','coverageEnd',b.setup->>'end',
+      'availableAt',r.approved_at,'dateBasis',b.setup->>'dateBasis','coverageStart',b.setup->>'start','coverageEnd',b.setup->>'end',
       'revisions',(select jsonb_agg(jsonb_build_object('revision',prior.revision,'batchId',prior.batch_id,
         'date',prior.start_date,'end',prior.end_date,'due',prior.due_date,'unit',prior.unit,'grain',prior.grain,
         'state',prior.state,'quantity',prior.quantity::text,'shipped',prior.shipped::text,'evidence',prior.evidence,
@@ -91,7 +91,7 @@ function evidenceSql(scope){
 // factory permission before invoking this reader on that same connection.
 export async function readDemandEvidence(query,input){
   const scope=demandEvidenceScope(input);
-  const [snapshot]=await query(`select jsonb_build_object('asOf',${cutoff(scope)},'zone',timezone,
+  const [snapshot]=await query(`select jsonb_build_object('asOf',${cutoff(scope)},'zone',coalesce(timezone,'UTC'),
     'installed',to_regclass('private.aps_demand_native_identity') is not null and
       to_regprocedure('private.aps_demand_import_visible(uuid,timestamp with time zone)') is not null)
     from public.factories where id=${quote(scope.factory)}::uuid;`);
@@ -128,4 +128,30 @@ export async function readDemandEvidence(query,input){
   expected??=0;
   if(keys.size!==expected)return finish(incomplete('historyEvidenceMismatch',expected));
   return finish({status:'complete',scope,snapshot,expected,revision:digest.digest('hex'),native,imported});
+}
+
+// Read the product lifecycle and policy journal on the same snapshot as Sales.
+export async function readNativeDemandCoverage(query,input){
+  const scope=demandEvidenceScope(input);
+  const factory=`${quote(scope.factory)}::uuid`,product=`${quote(scope.product)}::uuid`,at=cutoff(scope);
+  const [coverage]=await query(`with product as (
+    select (greatest(p.created_at,w.coverage_eligible_at) at time zone coalesce(f.timezone,'UTC')) begins
+    from public.products p join public.factories f on f.id=p.factory_id
+    left join private.aps_demand_analysis_work w on (w.factory_id,w.product_id)=(p.factory_id,p.id)
+    where (p.factory_id,p.id)=(${factory},${product}) and p.stage='finished' and p.product_kind='FINISHED_PRODUCT'
+  ), events as (
+    select revision,action,effective_on "from",through_on "through",incident_id "incident",zone,recorded_at "recordedAt"
+    from private.aps_demand_coverage_decisions where factory_id=${factory} and recorded_at<=${at}
+    order by revision desc limit 2001
+  ) select jsonb_build_object('eligibleFrom',(select begins::date+(begins::time<>time '00:00')::integer from product),
+    'events',(select coalesce(jsonb_agg(to_jsonb(e) order by e.revision desc),'[]') from events e),
+    'unwitnessed',(select count(*) from public.sales_order_lines l join public.sales_orders s
+      on (s.factory_id,s.id)=(l.factory_id,l.order_id)
+      where (l.factory_id,l.product_id)=(${factory},${product}) and s.created_at<=${at}
+        and (s.approved_at<=${at} or s.approved_at is null and s.status in ('approved','completed'))
+        and (not exists(select from public.fulfillment_commands c where (c.factory_id,c.result_id,c.operation)=(s.factory_id,s.id,'create') and c.created_at<=${at})
+          or not exists(select from public.fulfillment_commands c where (c.factory_id,c.result_id,c.operation)=(s.factory_id,s.id,'approve') and c.created_at<=${at}))));
+  `);
+  if(coverage.events.length>2000)return {status:'incomplete',reason:'historyEvidenceLimit'};
+  return coverage;
 }

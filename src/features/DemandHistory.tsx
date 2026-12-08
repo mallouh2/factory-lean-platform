@@ -4,6 +4,8 @@ import {useEffect,useId,useRef,useState,type ReactNode} from 'react';
 import {OperationalMetric} from '@/components/OperationalMetrics';
 import type {Row} from '@/types';
 import type {FeatureProps} from './types';
+import DemandAnalysis from './DemandAnalysis';
+import DemandCoverageGovernance from './DemandCoverageGovernance';
 import './demand-history.css';
 
 const fields=['record_id','product','date','due','quantity','unit','state','revision','shipped','effective_date',
@@ -14,12 +16,12 @@ type Category=typeof categories[number];
 type Product={id:string;code:string;unit:string;label?:string};
 type Native={id:string;order:string;product:string;code:string;unit:string;booked:string;due:string|null;original:string|null;
   demand:string|null;open:string|null;shipped:string;confirmedAt:string|null;cancelled:boolean;
-  revisions:{id:string;knownAt:string;cancel?:boolean;dueChanged?:boolean;due?:string;quantity?:string}[];
+  revisions:{id:string;knownAt:string;reason?:string;cancel?:boolean;dueChanged?:boolean;due?:string;quantity?:string}[];
   shipments:{id:string;knownAt:string;quantity:string}[]};
 type Imported={source:string;record:string;product:string;date:string;end:string;grain:string;state:string;unit:string;
   demand:string|null;availableAt:string;coverageStart:string;coverageEnd:string};
 type Batch={id:string;source:string;filename:string;createdAt:string;approvedAt:string|null;invalidatedAt:string|null};
-type Context={installed:boolean;canEdit:boolean;canApprove:boolean;truncated:boolean;products:Product[];native:Native[];
+type Context={installed:boolean;descriptiveInstalled?:boolean;coverageInstalled?:boolean;canEdit:boolean;canApprove:boolean;truncated:boolean;products:Product[];native:Native[];
   imported:Imported[];batches:Batch[];today:string;
   nativeSummary:{total:number;confirmed:number;unresolved:number;first:string|null;last:string|null}};
 type Sheet={name:string;headers:string[];mapping:Record<string,number>;first:string|null;last:string|null;grain:string;
@@ -28,11 +30,11 @@ type ReviewRow={number:number;record:string;product?:string|null;code:string;dat
   sourceUnit?:string|null;original:Record<string,string|null>;issues:string[];disposition:Category};
 type Preview={rows:ReviewRow[];counts:Record<Category,number>;token:string;sample:boolean;ready:boolean;
   totals:[string,string][];gaps:{product:string;start:string;end:string}[]};
-type Review={id:string;source:string;token:string;fileHash:string;setup:{start:string;end:string;grain:string};review:ReviewRow[];
+type Review={id:string;source:string;token:string;fileHash:string;setup:{start:string;end:string;grain:string;dateBasis?:string};review:ReviewRow[];
   decisions:{decision:'approved'|'invalidated';actor_id:string;reason:string;recorded_at:string}[]};
-type Setup={sheet:string;grain:string;source:string;start:string;end:string;mapping:Record<string,number>;aliases:Record<string,string>};
+type Setup={sheet:string;grain:string;source:string;dateBasis?:string;start:string;end:string;mapping:Record<string,number>;aliases:Record<string,string>};
 type Props=Pick<FeatureProps,'t'|'lang'>&{factory:string;products:Row[]};
-const setupDefaults:Setup={sheet:'',grain:'',source:'',start:'',end:'',mapping:{},aliases:{}};
+const setupDefaults:Setup={sheet:'',grain:'',source:'',dateBasis:'unknown',start:'',end:'',mapping:{},aliases:{}};
 const filterDefaults={search:'',product:'',from:'',to:''};
 const pageSize=25;
 const internalCode=/^(?:[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}|CUT-[a-f\d]{16,})$/i;
@@ -105,6 +107,7 @@ export default function DemandHistory({factory,t,lang,products}:Props){
   const [filters,setFilters]=useState(filterDefaults),[page,setPage]=useState(1),[loadedUrl,setLoadedUrl]=useState('');
   const [retry,setRetry]=useState(0),[loadError,setLoadError]=useState('');
   const [importing,setImporting]=useState(false),[step,setStep]=useState(1);
+  const [analysing,setAnalysing]=useState(false);
   const stepHeading=useRef<HTMLHeadingElement>(null);
   const [file,setFile]=useState<File|null>(null),[sheets,setSheets]=useState<Sheet[]>([]);
   const [setup,setSetup]=useState<Setup>(setupDefaults),[preview,setPreview]=useState<Preview|null>(null);
@@ -121,7 +124,17 @@ export default function DemandHistory({factory,t,lang,products}:Props){
   const selectedSheet=sheets.find(sheet=>sheet.name===setup.sheet);
   const number=new Intl.NumberFormat(lang,{numberingSystem:'latn',useGrouping:false});
   const invalidRange=!!(filters.from&&filters.to&&filters.from>filters.to);
-  useEffect(()=>{if(new URLSearchParams(window.location.search).get('history')==='1')setOpen(true);},[]);
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search);
+    if(params.get('history')==='1')setOpen(true);
+    if(params.get('demandAnalysis')==='1'){
+      const product=params.get('demandProduct');
+      if(product&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(product))
+        setFilters(value=>({...value,product}));
+      setOpen(true);
+      setAnalysing(true);
+    }
+  },[]);
   useEffect(()=>{
     if(!open||invalidRange)return;
     const controller=new AbortController();
@@ -229,14 +242,23 @@ export default function DemandHistory({factory,t,lang,products}:Props){
         <section className="history-overview" aria-label={t('historyTitle')}>
           <header className="history-overview-header">
             <div><strong>{t('historyConfirmedOnly')}</strong>
-              <p>{t(approved.length?'historyReviewEvidence':context.truncated?'historyScopeLimited':'historyNoApproved')}</p>
+              <p>{t(approved.length?'historyReviewEvidence':context.truncated?'historyScopeLimited':'historyOptionalShort')}</p>
+              <p>{t('demandPlanningMode')}</p>
             </div>
-            {context.canEdit&&<button type="button" className="primary" aria-expanded={importing}
-              disabled={busy} onClick={()=>setImporting(value=>!value)}>{t(importing?'historyReturnToRecords':'historyImport')}</button>}
+            <div className="history-actions">
+              {context.descriptiveInstalled&&!importing&&<button type="button" aria-expanded={analysing}
+                onClick={()=>setAnalysing(value=>!value)}>{t(analysing?'historyReturnToRecords':'demandAnalysisTitle')}</button>}
+              {context.canEdit&&<button type="button" aria-expanded={importing}
+                disabled={busy} onClick={()=>{setAnalysing(false);setImporting(value=>!value);}}>{t(importing?'historyReturnToRecords':'historyImport')}</button>}
+            </div>
           </header>
+          {importing&&<p className="history-hint">{t('historyImportOptional')}</p>}
           {!context.canEdit&&<small>{t('historyEditPermission')}</small>}
         </section>
-        {!importing&&<>
+        {analysing&&context.descriptiveInstalled&&<DemandAnalysis factory={factory} products={historyProducts}
+          initialProduct={historyProducts.some(product=>product.id===filters.product)?filters.product:''} t={t} lang={lang}/>}
+        {analysing&&context.coverageInstalled&&context.canApprove&&<DemandCoverageGovernance factory={factory} t={t}/>}
+        {!importing&&(!analysing||!context.descriptiveInstalled)&&<>
           <div className="history-form-grid history-filters" role="group" aria-label={t('historyFilters')}>
             <label>{t('product')}<select aria-label={t('product')} value={filters.product} onChange={event=>{
               setPage(1);setError('');setFilters({...filters,product:event.target.value});
@@ -290,6 +312,7 @@ export default function DemandHistory({factory,t,lang,products}:Props){
               {revision.cancel?t('historyState_cancelled'):t('historyState_amended')}
               {revision.quantity!=null&&<> · {bdi(`${revision.quantity} ${t(nativeSelected.unit)}`)}</>}
               {revision.dueChanged&&<> · {revision.due?bdi(revision.due):t('historyUnknown')}</>}
+              {revision.reason&&<> · <span dir="auto">{revision.reason}</span></>}
             </p>)}
             {nativeSelected.shipments.map(shipment=><p key={shipment.id}>{t('historyField_shipped')} ·
               {bdi(shipment.knownAt)} · {bdi(`${shipment.quantity} ${t(nativeSelected.unit)}`)}</p>)}
@@ -358,6 +381,11 @@ export default function DemandHistory({factory,t,lang,products}:Props){
                   }}>
                     <option value="">{t('historySelectGrain')}</option>
                     {['event','day','week','month'].map(grain=><option value={grain} key={grain}>{t('historyGrain_'+grain)}</option>)}
+                  </select></label>
+                  <label>{t('historyImportDateBasis')}<select value={setup.dateBasis??'unknown'} onChange={event=>{
+                    editSetup({dateBasis:event.target.value});setCoverageConfirmed(false);
+                  }}>
+                    {['unknown','registration','delivery','sale','shipment'].map(basis=><option value={basis} key={basis}>{t('historyImportBasis_'+basis)}</option>)}
                   </select></label>
                   {(['start','end'] as const).map(key=><label key={key}>{t(key==='start'?'historyStart':'historyEnd')}
                     <input type="date" dir="ltr" max={context.today} value={setup[key]} onChange={event=>{
@@ -487,6 +515,7 @@ export default function DemandHistory({factory,t,lang,products}:Props){
                   <p>{t('historyApprovalBoundary')}</p>
                   <p>{t('historySource')} · <bdi>{setup.source}</bdi></p>
                   <p>{recorded(setup.start,setup.end)} · {t('historyGrain_'+setup.grain)}</p>
+                  <p>{t('historyImportDateBasis')} · {t('historyImportBasis_'+(setup.dateBasis??'unknown'))}</p>
                   {preview.totals.length>0&&<p>{t('historyReconciledTotals')} {preview.totals.map(([unit,amount])=>
                     <span key={unit}> · {bdi(`${amount} ${t(unit)}`)}</span>)}</p>}
                   {preview.ready&&context.installed&&<label className="history-attestation">
@@ -521,6 +550,7 @@ export default function DemandHistory({factory,t,lang,products}:Props){
         {review&&<section className="history-native-detail" aria-label={t('historyApprove')}>
           <h3>{t('historyApprove')} · {bdi(review.source)}</h3>
           <p>{recorded(review.setup.start,review.setup.end)} · {t('historyGrain_'+review.setup.grain)}</p>
+          <p>{t('historyImportDateBasis')} · {t('historyImportBasis_'+(review.setup.dateBasis??'unknown'))}</p>
           <ReviewRows rows={review.review} products={historyProducts} t={t}/>
           <details><summary>{t('historyProvenance')}</summary><p>{bdi(review.fileHash)}</p>
             {review.decisions.map(decision=><p key={decision.decision}>{bdi(decision.recorded_at)} · {bdi(decision.actor_id)} ·

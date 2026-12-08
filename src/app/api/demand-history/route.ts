@@ -14,7 +14,8 @@ const canonical=()=>process.env.APP_ENV==='development'&&!process.env.VERCEL_ENV
 const errors=new Set(['historyFileInvalid','historyFileLimit','historyInvalidScope','historyMappingInvalid',
   'historyDecisionInvalid','historyReviewChanged','historyNativeOverlap','historyImportOverlap','historyRevisionConflict',
   'historyNothingToPublish','historyUnresolved','historyMigrationRequired','historySynthetic','historyDateInvalid',
-  'historyIdentityInvalid','historyQuantityInvalid','historyStateInvalid','historyProductUnresolved','historyReconcileRequired']);
+  'historyIdentityInvalid','historyQuantityInvalid','historyStateInvalid','historyProductUnresolved','historyReconcileRequired',
+  'demandCoverageInvalid']);
 
 function errorReply(cause:unknown){
   const err=cause as {code?:string;message?:string};
@@ -81,6 +82,19 @@ export async function GET(req:NextRequest){
     const {db}=await authenticatedClient();
     const params=req.nextUrl.searchParams;
     const scope=historyScope(params.get('factory'),params.get('origin'));
+    if(params.get('coverage')==='1'){
+      if(scope.origin)throw Error('historyInvalidScope');
+      const {data,error}=await db.rpc('aps_demand_coverage_read',{p_factory:scope.factory});
+      if(error)throw error;
+      return response(data);
+    }
+    if(params.get('descriptive')==='1'){
+      const product=params.get('product');
+      if(scope.origin||product!==null&&!historyUuid.test(product))throw Error('historyInvalidScope');
+      const {data,error}=await db.rpc('aps_demand_analysis_read',{p_factory:scope.factory,p_product:product});
+      if(error)throw error;
+      return response(data,data===null?404:200);
+    }
     if(params.get('analysis')==='1'){
       const evidence=demandEvidenceScope({...scope,product:params.get('product'),from:params.get('from'),
         to:params.get('to'),source:params.get('source')??'combined',namespace:params.get('namespace')});
@@ -118,6 +132,13 @@ export async function POST(req:NextRequest){
     if(content.startsWith('application/json')){
       const input=JSON.parse((await boundedBody(req,4096)).toString('utf8'));
       const scope=historyScope(input.factory,null);
+      if(input.kind==='coverage'){
+        const {data,error}=await db.rpc('aps_demand_coverage_decide',{p_factory:scope.factory,p_request:input.request,
+          p_expected:input.expected,p_action:input.action,p_effective:input.from,p_through:input.through??null,
+          p_incident:input.incident??null,p_reason:input.reason});
+        if(error)throw error;
+        return response(data);
+      }
       const context=await capture(db,scope.factory,null,null);
       if(!context.canApprove)throw Error('permission_denied');
       if(!context.installed)throw Error('historyMigrationRequired');

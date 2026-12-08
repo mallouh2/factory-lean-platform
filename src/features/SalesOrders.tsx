@@ -42,13 +42,13 @@ export default function SalesOrders({ snapshot: s, t, lang, command, can }: Feat
   const dates = () => ({ customer_reference: customer.trim(), requested_delivery: requested ? localDateTimeToUtc(requested, zone) : null,
     safety_buffer_days: Number(buffer), notes });
   return <section className="fulfillment-page" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-    {process.env.NEXT_PUBLIC_SUPABASE_URL==='http://127.0.0.1:29720'&&s.factory?.id&&
-      can('factory','view')&&can('sales_orders','view')&&
-      <DemandHistory key={String(s.factory.id)} factory={String(s.factory.id)} products={s.tables.products||[]} t={t} lang={lang}/>}
     <div className="fulfillment-tools"><p className="muted">{t('salesHelp')}</p>
       {can('sales_orders', 'create') && <button className="primary" onClick={() => {
         setCreating(true); setEditing(null); setCustomer(''); setRequested(''); setBuffer(String(s.factory?.delivery_buffer_days ?? 2)); setNotes(''); setLines([emptyLine()]); setNotice('');
       }}>{t('salesCreate')}</button>}<button onClick={read.refresh}>{t('refresh')}</button></div>
+    {process.env.NEXT_PUBLIC_SUPABASE_URL==='http://127.0.0.1:29720'&&s.factory?.id&&
+      can('factory','view')&&can('sales_orders','view')&&
+      <DemandHistory key={String(s.factory.id)} factory={String(s.factory.id)} products={s.tables.products||[]} t={t} lang={lang}/>}
     {(read.error || notice) && <p role="alert">{t(read.error || notice)}</p>}
     {read.loading && <p role="status">{t('loading')}</p>}
     {read.data && !read.data.rows.length && <p className="empty">{t('salesEmpty')}</p>}

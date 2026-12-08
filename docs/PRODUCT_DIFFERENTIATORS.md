@@ -2,6 +2,10 @@
 
 Factory Lean will progressively evolve into a Manufacturing Decision Support and Optimization System. The goal is to help factory teams understand current operations and losses, compare feasible responses and verify the measurable benefit of their decisions. This positioning is future-facing. Use delivered and validated evidence for present-tense product claims. [Master roadmap](product-roadmap.md) · [Owner-approved future capabilities](strategic-feature-register.md)
 
+## Native-first learning policy · 7 December 2026
+
+Basic Planning is available from approved operational inputs. Phase 3B.1 supplies locally verified native Sales replay and optional governed historical imports. Phase 3B.2 adds descriptive analysis from ordinary recorded Sales, prospective authority, automatic weekly eligibility, and distinct views for bookings, changes and delivery requirements. Local QA demonstrates the workflow. Genuine coverage and independently qualified outcomes remain prerequisites for claiming predictive or operational benefit. Competitor precedent includes product-level history, exception review and estimates derived from native observations. [Learning policy](operations-research-methodology.md#progressive-learning-and-safe-fallback) · [Research applicability](scientific-reference-register.md#native-first-demand-intelligence-references)
+
 # 2026-11-26 — Pareto analysis as a core product value
 
 **Focus improvement where it can make the biggest difference.** Factory Lean helps manufacturers identify the few causes responsible for the largest share of operational losses. Lean Analysis uses evidence such as effective production loss, lost output, and scrap alongside event frequency, so a rare, costly disruption can take priority over a frequent minor issue. Teams can investigate the cause, assign a corrective action, and compare its impact under similar operating conditions.

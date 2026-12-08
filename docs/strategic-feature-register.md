@@ -16,9 +16,30 @@ Accepted startup/restart standards and finite-capacity scheduling supply control
 
 The 3 December 2026 [design](aps-phase-3-design.md) records proposed dependencies and controlled reference cases. FL-SF-01 may reuse same-input schedule, occupancy and capital comparisons. FL-SF-02 and FL-SF-03 may reuse qualified demand uncertainty, dated shortage evidence and scenario checks. FL-SF-04 may reuse the evidence gate for optional stock opportunities without equating them with verified Lean improvements. FL-SF-12 may reuse versioned evidence, stockout/missingness and cost readiness. FL-SF-16 may reuse links from approved material availability to bounded lot and run proposals. The other registered objectives retain their existing scopes and gates. These connections are design proposals. Live data readiness, separate feature implementation and activation remain open.
 
+The [Phase 3B design review](aps-phase-3b-forecasting-design.md) specifies cohort qualification and shadow outcomes for FL-SF-02, input and coverage confidence for FL-SF-12, and validated same-input scenarios for FL-SF-01 and FL-SF-03. These dependencies remain proposed. The local fixture withholds forecasting. The [installed Phase 3B.1 foundation](aps-phase-3b1-history-foundation.md) establishes source and approval controls for this design. Isolated synthetic verification and genuine plant qualification remain distinct.
+
 ### Future Phase 3E dependency · Recovery-aware demand coverage
 
 [Phase 3E recovery requirements](aps-phase-3-design.md#phase-3e--recovery-aware-demand-coverage) extend FL-SF-01 with same-input recovery versus replacement options, FL-SF-02 and FL-SF-03 with verified release and due-date feasibility, FL-SF-08 and FL-SF-11 with approved rework and lot lineage, and FL-SF-12 and FL-SF-16 with supply certainty and dated material checks. Compare eligible finished stock, existing incoming supply, feasible unfinished completion, Quality-approved rework and replacement subject to service, costs, space and capital. Each link is a future dependency within the existing feature scope.
+
+### Progressive learning follow-on capabilities
+
+- **Learned minimum and maximum inventory policy** relates to FL-SF-01, FL-SF-03 and FL-SF-12. Compare candidates with the approved policy on matched demand, replenishment lead-time variation, manufacturing and lot constraints, stockout evidence, service, inventory coverage, verified holding costs, physical capacity and invested capital. Use chronological evidence or appropriate simulation. Keep maximum inventory a ceiling. Report proposed parameter changes, modeled inventory and capital effects, and measured results separately. The relevant future APS slice governs mathematical implementation and activation.
+- **Shared Learning and Smart Features** extends FL-SF-12. Register Basic mode, collecting evidence, learning, evaluating, insufficient evidence, ready for activation, activated, and reassessment required. Explain applicable contexts and evidentiary progress, and support management by exception with proportionate notifications. Material evidence-backed changes in demand characteristics are a future analytical exception. A separate dashboard, generalized activation and automatic notifications remain future work.
+
+### Outcome-oriented performance reporting
+
+The owner approved these future benefit categories on 8 December 2026. Preserve existing feature gates and evidence requirements.
+
+| Benefit categories | Related objectives |
+| --- | --- |
+| Production time saved, reduced downtime, shorter changeover and startup | FL-SF-04, FL-SF-05, FL-SF-06, FL-SF-07 |
+| Reduced scrap and material waste, improved production throughput | FL-SF-04, FL-SF-06, FL-SF-08 |
+| Improved delivery reliability | FL-SF-01, FL-SF-02, FL-SF-03 |
+| Improved inventory utilization, reduced inventory holding requirements, released working capital | FL-SF-01, FL-SF-03, FL-SF-16 |
+| Verified financial benefits where measurable | FL-SF-08, FL-SF-09, FL-SF-12 |
+
+Benefit reporting needs comparable baseline performance, expected and realized improvements shown separately, a measurement period, relevant operating context, and explicit evidence limitations. Preserve the difference between simulation, observed operational improvements, and verified financial benefits. Dashboard and calculation implementation require separate approval. [Design guidance](design/FACTORY_LEAN_DESIGN_SYSTEM.md#outcome-oriented-performance-reporting)
 
 ## A. Operations Research and decision support
 

@@ -181,7 +181,10 @@ const server=createServer(async(req,res)=>{try{
   const capture=await sql(`begin isolation level repeatable read read only;
     ${historyReadGuard(identity,factory)}
     select (${nativeHistorySql(scope.factory,scope.origin,installed,browse)})
-      || jsonb_build_object('installed',${installed},'canEdit',private.has_permission(${factory},'sales_orders','edit'),
+      || jsonb_build_object('installed',${installed},'descriptiveInstalled',
+        to_regprocedure('public.aps_demand_analysis_read(uuid,uuid)') is not null,
+        'coverageInstalled',to_regprocedure('public.aps_demand_coverage_read(uuid)') is not null,
+        'canEdit',private.has_permission(${factory},'sales_orders','edit'),
         'canApprove',private.has_permission(${factory},'sales_orders','approve'),
         'today',(select (statement_timestamp() at time zone timezone)::date from public.factories where id=${factory}),
         'products',(select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'code',p.code,'unit',p.stock_unit,

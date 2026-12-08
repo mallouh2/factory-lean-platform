@@ -3,8 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {setTimeout as wait} from 'node:timers/promises';
 import {databaseGuard,quote,verifyDatabase} from '../tests/production-recording-full-app/local-policy.mjs';
+import {withDemandEvidenceConnection} from '../tests/production-recording-full-app/demand-evidence-connection.mjs';
+import {readDemandEvidence,readNativeDemandCoverage} from '../src/services/aps3b-analysis-evidence.mjs';
+import {describeDemand,describeRecordedDemand} from '../src/services/aps3b-descriptive.mjs';
 import {processChangeoverJobs} from '../src/utils/changeover-worker.mjs';
 import {evaluateFrozenRestart} from '../src/utils/changeover-qualification.mjs';
 
@@ -19,10 +23,12 @@ assert.equal(path.resolve(c.root).toLowerCase(),path.resolve('D:/FactoryLean/Pre
 assert.equal(path.resolve(c.app).toLowerCase(),path.resolve(import.meta.dirname,'..').toLowerCase());
 const env=Object.fromEntries(Object.entries(process.env).filter(([key])=>!/^PG/i.test(key)));
 const guard=databaseGuard(c);
+const binary=path.join(c.bin,'psql.exe');
+const pgArgs=['-X','-qAt','-w','-h','127.0.0.1','-p','29719','-U','quality_fixture','-d',c.database,
+  '-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose'];
 function sql(query) {
   return new Promise((resolve,reject)=>{
-    const pg=spawn(path.join(c.bin,'psql.exe'),['-X','-qAt','-w','-h','127.0.0.1','-p','29719','-U','quality_fixture',
-      '-d',c.database,'-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose'],{windowsHide:true,env});
+    const pg=spawn(binary,pgArgs,{windowsHide:true,env});
     let data='',error='';
     pg.on('error',reject);
     pg.stdout.on('data',out=>data+=out);
@@ -48,6 +54,50 @@ const restartQualificationAvailable=restartAvailable&&
   await rpc("to_regprocedure('public.aps_restart_read_qualified_learning_job(uuid)') is not null");
 const restartPublicationAvailable=restartQualificationAvailable&&
   await rpc("to_regprocedure('public.aps_restart_estimate_publish(uuid,uuid,uuid,uuid,jsonb)') is not null");
+const demandCommand=async expression=>JSON.parse(await sql(`begin;${guard}set local statement_timeout='10s';
+  set local lock_timeout='2s';select coalesce(to_jsonb(${expression}),'null'::jsonb);commit;`));
+const demandAvailable=await demandCommand("to_regprocedure('private.aps_demand_analysis_claim()') is not null");
+const nativeCoverageAvailable=demandAvailable&&await demandCommand("to_regclass('private.aps_demand_coverage_decisions') is not null");
+
+async function runDemandAnalysis(){
+  const job=await demandCommand('private.aps_demand_analysis_claim()');
+  if(!job)return 0;
+  const lease=quote(job.lease);
+  let evidence;
+  try{
+    evidence=await withDemandEvidenceConnection(binary,pgArgs,async query=>{
+      await query(`begin isolation level repeatable read read only;${guard}
+        set local statement_timeout='10s';set local lock_timeout='2s';set local timezone='UTC';`);
+      const scope={factory:job.factory_id,product:job.product_id,...nativeCoverageAvailable&&{source:'native'}};
+      const result=await readDemandEvidence(query,scope);
+      if(nativeCoverageAvailable&&result.status==='complete'){
+        result.coveragePolicy=await readNativeDemandCoverage(query,scope);
+        const imports=await readDemandEvidence(query,{...scope,source:'imported'});
+        result.imported=imports.imported??[];
+        result.importedIncomplete=imports.status!=='complete';
+        result.importedRevision=imports.revision??imports.reason;
+      }
+      await query('rollback;');
+      return result;
+    },env);
+  }catch(error){
+    if(error.message!=='historyEvidenceLimit'){
+      await demandCommand(`private.aps_demand_analysis_finish(${lease},null,null,null)`);
+      return 0;
+    }
+    evidence={status:'incomplete',reason:error.message};
+  }
+  const result=nativeCoverageAvailable?describeRecordedDemand(evidence,job.unit,evidence.coveragePolicy??{}):describeDemand(evidence,job.unit);
+  const bounded=Buffer.byteLength(JSON.stringify(result))<=900*1024?result:
+    {state:'incomplete',version:result.version,reason:'historyEvidenceLimit'};
+  const asOf=evidence.snapshot?.asOf?`${quote(evidence.snapshot.asOf)}::timestamptz`:'clock_timestamp()';
+  const revision=evidence.coveragePolicy?createHash('sha256')
+    .update(JSON.stringify([result.version,evidence.revision,evidence.coveragePolicy,evidence.importedRevision])).digest('hex'):evidence.revision;
+  const digest=revision?quote(revision):'null';
+  await demandCommand(`private.aps_demand_analysis_finish(${lease},${digest},${asOf},${value(bounded)})`);
+  return 1;
+}
+
 async function run() {
   const changeover=await processChangeoverJobs({
     claim:()=>rpc(`public.aps_changeover_claim_jobs(${restartAvailable?2:4})`),
@@ -56,8 +106,8 @@ async function run() {
       ${quote(job.context_id)},${quote(job.metric)},${quote(revision)},${quote(job.request_id)},${value(evaluation)})`),
     finish:(lease,result,retry)=>rpc(`public.aps_changeover_finish_job(${quote(lease)},${value(result)},${retry})`),
   });
-  if(!restartAvailable) return changeover;
-  const restart=await processChangeoverJobs({
+  if(stopped) return changeover;
+  const restart=restartAvailable?await processChangeoverJobs({
     claim:()=>rpc('public.aps_restart_claim_learning_jobs(2)'),
     read:lease=>rpc(restartQualificationAvailable?
       `public.aps_restart_read_qualified_learning_job(${quote(lease)})`:
@@ -69,12 +119,12 @@ async function run() {
       `public.aps_restart_estimate_publish(${quote(job.factory_id)},${quote(protocol)},${quote(job.lease)},
         ${quote(job.request_id)},${value(evaluation)})`):undefined,
     finish:(lease,result,retry)=>rpc(`public.aps_restart_finish_learning_job(${quote(lease)},${value(result)},${retry})`),
-  });
-  return changeover+restart;
+  }):0;
+  return changeover+restart+(demandAvailable&&!stopped?await runDemandAnalysis():0);
 }
 if(!process.argv.includes('--watch')) console.log(`APS learning processed ${await run()} queued contexts.`);
 else {
-  console.log('Canonical APS learning worker ready. Claims are bounded to four jobs.');
+  console.log(`Canonical APS learning worker ready. Claims are bounded to ${demandAvailable?5:4} jobs.`);
   let idle=2000;
   while(!stopped) {
     try {

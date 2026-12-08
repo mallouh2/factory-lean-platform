@@ -3,8 +3,8 @@ import {randomUUID} from 'node:crypto';
 import {createInterface} from 'node:readline';
 
 // One psql connection holds the repeatable-read cursor across every fetch.
-export async function withDemandEvidenceConnection(binary,args,run){
-  const pg=spawn(binary,args,{windowsHide:true,timeout:35000});
+export async function withDemandEvidenceConnection(binary,args,run,env){
+  const pg=spawn(binary,args,{windowsHide:true,timeout:35000,env});
   const lines=createInterface({input:pg.stdout,crlfDelay:Infinity});
   const output=lines[Symbol.asyncIterator]();
   const marker=`end_${randomUUID()}`;
