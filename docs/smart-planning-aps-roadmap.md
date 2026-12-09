@@ -155,3 +155,7 @@ These are synthetic acceptance cases for the authorized implementation phases. E
 | S20 · Setup and imports | A permitted department sees only its inputs. Duplicates, overlapping periods and incompatible units are reported before acceptance. An imported period changes analytics only and posts no stock or production history. |
 | S21 · Permissions, Gantt and basic usability | Exercise authorized versus denied reads and approval, safe retry after stale snapshot, EN/AR keyboard/touch/RTL, labels and exact duration through pan/zoom, distinct Maintenance bars and concise explanations. Basic manual work and one-screen technician recording remain usable when APS is off. |
 | S22 · Credible Lean comparison | Use equivalent demand, availability, product mix and constraints for reference/proposal and before/after. Classify idle time from insufficient demand separately. Recovered hours and estimated savings remain distinct from realized financial impact. Tests cover unknown evidence and authorized changes to estimates. |
+
+### Phase 3B.3B reliability gate
+
+The [reliability foundation](aps-phase-3b-forecasting-design.md#phase-3b3b-reliability-and-qualification-foundation) implements cumulative-demand comparison, empirical uncertainty and a frozen prospective study contract. The private ledger and deadline correction passed local integrated acceptance. Confirmed-only Planning remains the fallback. Phase 3B.4, forecast consumption and operational policy require separate approval.

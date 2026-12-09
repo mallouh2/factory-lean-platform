@@ -27,3 +27,7 @@ The [Strategic Feature Register](strategic-feature-register.md) is the authority
 ### APS Phase 3B.3A checkpoint gate
 
 The [experimental forecasting foundation](aps-phase-3b-forecasting-design.md#phase-3b3a-experimental-forecasting-foundation) provides versioned demand inputs, baseline and candidate fitting, and chronological validation. The private shared-worker migration is installed locally. Lead-time cumulative demand scoring, calibrated uncertainty and later inventory and delivery outcome evaluation remain separate work. Production continues with confirmed demand. Cohort qualification, operational forecast consumption and later inventory optimization remain separate gates.
+
+### APS Phase 3B.3B reliability and uncertainty
+
+The [prospective reliability foundation](aps-phase-3b-forecasting-design.md#phase-3b3b-reliability-and-qualification-foundation) is installed locally and passed focused integrated acceptance. A product-specific lead-time contract and independent prospective evidence precede qualification. The current application continues to use confirmed demand.

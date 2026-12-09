@@ -168,3 +168,7 @@ Benefit reporting needs comparable baseline performance, expected and realized i
 ### Forecasting dependencies · Phase 3B.3A
 
 Support FL-SF-02 and FL-SF-12 through [as-of demand and matched experimental baselines](aps-phase-3b-forecasting-design.md#phase-3b3a-experimental-forecasting-foundation). For FL-SF-01 and FL-SF-03, future comparisons require independently measured stock, service and feasibility effects in matched scenarios. Deduplication of forecast demand against confirmed customer orders is an explicit future dependency. Durable experimental processing is installed locally. Assess forecast quality over replenishment lead times and evaluate inventory and delivery outcomes as separate future dependencies. Operational adoption, inventory optimization and financial claims remain deferred.
+
+### Reliability dependencies for FL-SF-01, FL-SF-02, FL-SF-03 and FL-SF-12
+
+[Phase 3B.3B](aps-phase-3b-forecasting-design.md#phase-3b3b-reliability-and-qualification-foundation) provides experimental reliability and uncertainty contracts. The local ledger and deadline correction passed focused integrated acceptance. A later shadow comparison must measure service, delivery reliability, shortages, inventory exposure, capacity and cost on a common baseline. Operational adoption requires a separate decision.

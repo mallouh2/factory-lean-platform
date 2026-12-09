@@ -10,6 +10,7 @@ import {withDemandEvidenceConnection} from '../tests/production-recording-full-a
 import {readDemandEvidence,readNativeDemandCoverage} from '../src/services/aps3b-analysis-evidence.mjs';
 import {describeDemand,describeRecordedDemand} from '../src/services/aps3b-descriptive.mjs';
 import {evaluateForecastRevision} from '../src/services/aps3b-forecast-worker.mjs';
+import {evaluateReliabilityWindow} from '../src/services/aps3b-forecast-reliability-worker.mjs';
 import {processChangeoverJobs} from '../src/utils/changeover-worker.mjs';
 import {evaluateFrozenRestart} from '../src/utils/changeover-qualification.mjs';
 
@@ -60,6 +61,7 @@ const demandCommand=async expression=>JSON.parse(await sql(`begin;${guard}set lo
 const demandAvailable=await demandCommand("to_regprocedure('private.aps_demand_analysis_claim()') is not null");
 const nativeCoverageAvailable=demandAvailable&&await demandCommand("to_regclass('private.aps_demand_coverage_decisions') is not null");
 const forecastAvailable=nativeCoverageAvailable&&await demandCommand("to_regprocedure('private.aps_demand_forecast_claim()') is not null");
+const reliabilityAvailable=forecastAvailable&&await demandCommand("to_regprocedure('private.aps_forecast_reliability_claim()') is not null");
 const forecastBootstrapBatch=8;
 let forecastBootstrapPending=forecastAvailable;
 
@@ -148,6 +150,32 @@ async function runDemandForecast(){
   return status==='stored'?1:0;
 }
 
+async function runForecastReliability(){
+  const job=await demandCommand('private.aps_forecast_reliability_claim()');
+  if(!job)return 0;
+  const lease=quote(job.lease);
+  let result;
+  try {
+    result=await withDemandEvidenceConnection(binary,pgArgs,async query=>{
+      await query(`begin isolation level repeatable read read only;${guard}
+        set local statement_timeout='10s';set local lock_timeout='2s';set local timezone='UTC';`);
+      const evaluation=await evaluateReliabilityWindow(query,job);
+      await query('rollback;');
+      return evaluation;
+    },env);
+  }catch(error){
+    await demandCommand(`private.aps_forecast_reliability_finish(${lease},null)`);
+    console.warn(`APS reliability evaluation deferred (${error.code??'evaluation'})`);
+    return 0;
+  }
+  if(result.invalidate){
+    await demandCommand(`private.aps_forecast_reliability_invalidate(${quote(job.plan.planId)},${quote(result.invalidate)})`);
+    return 0;
+  }
+  const status=await demandCommand(`private.aps_forecast_reliability_finish(${lease},${value(result)})`);
+  return ['issued','observed','insufficient'].includes(status)?1:0;
+}
+
 async function run() {
   const changeover=await processChangeoverJobs({
     claim:()=>rpc(`public.aps_changeover_claim_jobs(${restartAvailable?2:4})`),
@@ -171,11 +199,12 @@ async function run() {
     finish:(lease,result,retry)=>rpc(`public.aps_restart_finish_learning_job(${quote(lease)},${value(result)},${retry})`),
   }):0;
   const demand=demandAvailable&&!stopped?await runDemandAnalysis():0;
-  return changeover+restart+demand+(forecastAvailable&&!stopped?await runDemandForecast():0);
+  const forecast=forecastAvailable&&!stopped?await runDemandForecast():0;
+  return changeover+restart+demand+forecast+(reliabilityAvailable&&!stopped?await runForecastReliability():0);
 }
 if(!process.argv.includes('--watch')) console.log(`APS learning processed ${await run()} queued contexts.`);
 else {
-  console.log(`Canonical APS learning worker ready. Claims are bounded to ${4+Number(demandAvailable)+Number(forecastAvailable)} jobs.`);
+  console.log(`Canonical APS learning worker ready. Claims are bounded to ${4+Number(demandAvailable)+Number(forecastAvailable)+Number(reliabilityAvailable)} jobs.`);
   let idle=2000;
   while(!stopped) {
     try {

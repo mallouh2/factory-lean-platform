@@ -6,7 +6,7 @@ export const forecastEvaluationVersion = 'matched-rolling-origin-v1';
 const baselines = new Set(['mean','naive','zero']);
 const sum = values => values.reduce((total, value) => total + value, 0);
 const mean = values => values.length ? sum(values) / values.length : null;
-const digestScope = snapshot => JSON.stringify([
+export const forecastScopeKey = snapshot => JSON.stringify([
   snapshot.factory, snapshot.product, snapshot.unit, snapshot.target, snapshot.zone,
   snapshot.source, snapshot.namespace,
 ]);
@@ -35,27 +35,36 @@ function indexedBuckets(snapshot) {
   return weeks;
 }
 
-function matchedOrigin({training, outcome}, horizon, scope) {
-  if (training.state !== 'complete' || outcome.state !== 'complete') return null;
-  if (digestScope(training) !== scope || digestScope(outcome) !== scope) throw new TypeError('Mismatched forecast scope');
-  const start = training.currentWeek;
-  const cutoff = Date.parse(training.asOf), outcomeCutoff = Date.parse(outcome.asOf);
-  const end = offsetWeeks(start, horizon);
-  if (cutoff !== midnight(start, training.zone) || outcomeCutoff < midnight(end, training.zone))
-    throw new RangeError('Forecast origin and outcome observation cutoffs do not match the horizon');
-  const fit = indexedBuckets(training), observed = indexedBuckets(outcome);
+export function contiguousForecastTraining(training) {
+  const fit = indexedBuckets(training);
   const history = [];
   // Use only the last uninterrupted run ending at origin minus one week. A
   // missing period breaks the run rather than bringing earlier weeks closer.
-  for (let week = offsetWeeks(start, -1);;) {
+  for (let week = offsetWeeks(training.currentWeek, -1);;) {
     const quantity = eligibleQuantity(fit.get(week));
     if (quantity === null) break;
     history.push(quantity);
     week = offsetWeeks(week, -1);
   }
-  history.reverse();
+  return history.reverse();
+}
+
+export function closedForecastOutcomes(outcome, start, horizon) {
+  const observed = indexedBuckets(outcome);
   const actual = Array.from({length:horizon}, (_, step) => eligibleQuantity(observed.get(offsetWeeks(start, step))));
-  if (!history.length || actual.some(value => value === null)) return null;
+  return actual.some(value=>value===null) ? null : actual;
+}
+
+function matchedOrigin({training, outcome}, horizon, scope) {
+  if (training.state !== 'complete' || outcome.state !== 'complete') return null;
+  if (forecastScopeKey(training) !== scope || forecastScopeKey(outcome) !== scope) throw new TypeError('Mismatched forecast scope');
+  const start = training.currentWeek;
+  const cutoff = Date.parse(training.asOf), outcomeCutoff = Date.parse(outcome.asOf);
+  const end = offsetWeeks(start, horizon);
+  if (cutoff !== midnight(start, training.zone) || outcomeCutoff < midnight(end, training.zone))
+    throw new RangeError('Forecast origin and outcome observation cutoffs do not match the horizon');
+  const history = contiguousForecastTraining(training), actual = closedForecastOutcomes(outcome,start,horizon);
+  if (!history.length || !actual) return null;
   const scale = mean(history.slice(1).map((value, i) => Math.abs(value - history[i])));
   return {start,end,cutoff,outcomeCutoff,history,actual,scale,
     trainingId:training.snapshotId,outcomeId:outcome.snapshotId};
@@ -101,7 +110,7 @@ export function evaluateDemandForecasts({validation, holdout = [], horizon = def
   const insufficient = (reason, counts) => ({version:forecastEvaluationVersion,state:'insufficient',reason,
     qualified:false,operational:false,counts});
   if (!first) return insufficient('noCompleteForecastInput',{validation:0,holdout:0});
-  const scope = digestScope(first);
+  const scope = forecastScopeKey(first);
   const origins = pairs => {
     let previous = -Infinity;
     return pairs.map(pair => {

@@ -91,3 +91,7 @@ Model maturity and implementation status must be recorded independently. An impl
 [Weekly as-of inputs and matched chronological evaluation](aps-phase-3b-forecasting-design.md#phase-3b3a-experimental-forecasting-foundation) define target grain, source and revision identity, eligible periods, outcome maturation, mean/naive/zero benchmarks, moving average, SES, Croston, SBA, TSB, and scale-aware and cumulative error. Independent hand cases and a controlled multi-step holdout have passed. REF-DEM-001–005 apply. This foundation is experimental. Private worker persistence is installed and verified locally. No plant cohort or forecasting policy is qualified.
 
 [MAE and forecast functionals](aps-phase-3b-forecasting-design.md#mae-expected-demand-and-the-zero-benchmark) records the absolute-loss median and squared-loss mean distinction, the zero benchmark’s observed leadership, and the planned lead-time cumulative and operational-outcome evaluation.
+
+## FL-MM-APS3-01 · Phase 3B.3B reliability
+
+[Phase 3B.3B reliability](aps-phase-3b-forecasting-design.md#phase-3b3b-reliability-and-qualification-foundation) specifies frozen selection, calibration and holdout partitions, cumulative lead-time error and matched skill, horizon-specific residual ranks, direct cumulative intervals, Winkler and pinball scoring, drift diagnostics and fail-closed qualification. Hand cases and isolated ledger checks passed. The ledger and deadline correction are installed and passed focused integrated acceptance. Operational thresholds and forecasting remain unapproved.
