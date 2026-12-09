@@ -14,16 +14,18 @@ export default function Maintenance(props: FeatureProps & {initialRequestId?:str
   const [scheduling,setScheduling] = useState(false);
   function closeRepair() {setSelected('');props.onRepairClose?.();}
   const query = new URLSearchParams({factory:String(s.factory?.id || ''),page:String(page),...filters});
-  const read = useHistoryData<MaintenancePage>(scheduling ? null : `/api/maintenance?${query}`,s.fetchedAt);
+  const canSchedule = can('maintenancePlanning');
+  const showScheduling = scheduling && canSchedule;
+  const read = useHistoryData<MaintenancePage>(showScheduling ? null : `/api/maintenance?${query}`,s.fetchedAt);
   const options = read.data?.options;
   const zone = String(s.factory?.timezone || 'UTC');
   function filter(key:string,value:string) {setPage(1);setFilters(previous => {
     const next={...previous};if(value) next[key]=value;else delete next[key];return next;
   });}
-  const views = can('maintenance','view') && <nav className="mp-views" aria-label={t('maintenance')}>
+  const views = canSchedule && <nav className="mp-views" aria-label={t('maintenance')}>
     <button aria-pressed={!scheduling} onClick={() => setScheduling(false)}>{t('mpRepairs')}</button>
     <button aria-pressed={scheduling} onClick={() => setScheduling(true)}>{t('mpScheduling')}</button></nav>;
-  if (scheduling && can('maintenance','view')) return <section className="mr-page">{views}<MaintenancePlanning {...props}
+  if (showScheduling) return <section className="mr-page">{views}<MaintenancePlanning {...props}
     onMaintenanceRepairOpen={id=>{setSelected(id);setScheduling(false);return true;}}/></section>;
   return <section className="mr-page" dir={lang==='ar' ? 'rtl' : 'ltr'}>{views}
     <header className="mr-tools"><p>{t(read.data?.wide ? 'maintenanceHelp' : 'maintenanceMyWorkHelp')}</p><div className="mr-actions">

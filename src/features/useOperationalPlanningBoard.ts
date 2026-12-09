@@ -7,7 +7,7 @@ export type OperationalBoard=MaintenancePlanningBoard & {orders:Row[];production
  completeness:'COMPLETE'|'INCOMPLETE';reason:string|null;total:number|null;loaded:number;valid_until:string};
 export function useOperationalPlanningBoard(props:FeatureProps,from:number,until:number,line='',domain:'all'|'maintenance'|'production_plan'='all') {
  const {snapshot:s,can}=props;
- const allowed=can('factory','view')&&can('maintenance','view')&&(domain==='maintenance'||can('orders','view'));
+ const allowed=can('maintenancePlanning')&&(domain==='maintenance'||can('orders','view'));
  const factory=String(s.factory?.id||'');
  const displayScope=JSON.stringify([factory,line,domain,s.user?.id]);
  const identity=JSON.stringify([displayScope,from,until]);

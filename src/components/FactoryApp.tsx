@@ -97,6 +97,8 @@ export default function FactoryApp() {
     Boolean(
       (module === 'myPurchaseRequests' && action === 'view' && snapshot?.membership?.status === 'approved' && visiblePermissions.includes('factory:view')) ||
       (module === 'suppliers' && action === 'view' && visiblePermissions.includes('suppliers:edit')) ||
+      (module === 'maintenancePlanning' && action === 'view' &&
+        visiblePermissions.includes('factory:view') && visiblePermissions.includes('maintenance:view')) ||
       (module === 'maintenance' && action === 'view' && snapshot?.membership?.status === 'approved'
         && visiblePermissions.includes('factory:view')) || visiblePermissions.includes(
         `${permissionModule(module)}:${action}`,
@@ -175,7 +177,15 @@ export default function FactoryApp() {
     const allowed = (page: string) => can(page);
     if (!allowed(view) && view !== 'productionHistory') {
       const first = [...primary, ...admin].find(allowed);
-      if (first) setView(first);
+      if (first) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('view', first);
+        window.history.replaceState({factoryLeanView:first,warehouseSection:'inventory'},'',url);
+        setHistoryOpen(false);
+        setLineManagement(false);
+        setWarehouseSection('inventory');
+        setView(first);
+      }
     }
   }, [snapshot, view, visiblePermissions]);
   useEffect(() => {

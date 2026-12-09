@@ -170,8 +170,9 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
     (maintenanceRead.data?.orders||[]).every(order=>!order.line_id||lines.some(line=>!line.archived&&line.id===order.line_id)) &&
     (maintenanceRead.data?.schedules||[]).every(schedule=>(schedule.line_ids||[]).every(id=>lines.some(line=>!line.archived&&line.id===id)));
   const maintenanceReady = maintenanceRead.complete&&resourceComplete&&completionRead.complete;
-  // Previous availability stays visible while revalidated; action guards still require fresh complete readers.
-  const availabilityVisible=maintenanceRead.data?.completeness==='COMPLETE'&&resourceComplete;
+  const availabilityRestricted=[maintenanceRead.error,completionRead.error].some(error=>error==='permissionError'||error==='unauthorized');
+  const availabilityLoading=maintenanceRead.loading||completionRead.loading;
+  const availabilityError=Boolean(maintenanceRead.error||completionRead.error);
   const sourceCovers = (line:Row,start:number,finish:number) => maintenanceReady && (!lineFilter || String(line.id)===lineFilter) &&
     Number.isFinite(start) && Number.isFinite(finish) && start>=rangeStart && finish<=rangeEnd;
   const liveOrders=orders.filter(order=>!completionWork.some(work=>work.item_id===order.id&&work.retired));
@@ -261,7 +262,7 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
     setMaintenanceStart(start);setMaintenanceId(id);setEditingId(null);setError('');
   };
   function maintenanceDragBlocker(request:MaintenanceRequest) {
-    if (!can('orders','edit') || !can('orders','view') || !can('maintenance','view') || !can('factory','view')) return 'permissionError';
+    if (!can('orders','edit') || !can('orders','view') || !can('maintenancePlanning')) return 'permissionError';
     if (!maintenanceRead.data?.active) return 'mpActivationBlocked';
     if (!maintenanceReady || busy || savingDropId) return 'mpAvailabilityUnknown';
     if (!maintenanceKindCanBook(request) || !(Number(request.estimated_duration_minutes)>0)) {
@@ -366,12 +367,12 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
     })?selectedDuration.setupMs/1000:null;
   const proposedStart = (() => { try { return start ? Date.parse(localDateTimeToUtc(start, zone)) : NaN; }
     catch { return NaN; } })();
-  const manualScopeKnown=Boolean(Number.isFinite(proposedStart)&&selectedLine&&selectedDuration&&!selectedDuration.error&&availabilityVisible&&(!lineFilter||String(selectedLine.id)===lineFilter)&&proposedStart>=rangeStart&&finishAfterWorkingMs(proposedStart,selectedDuration.totalMs,calendar,zone)<=rangeEnd);
+  const manualScopeKnown=Boolean(Number.isFinite(proposedStart)&&selectedLine&&selectedDuration&&!selectedDuration.error&&sourceCovers(selectedLine,proposedStart,finishAfterWorkingMs(proposedStart,selectedDuration.totalMs,calendar,zone)));
   const proposal: any = editing && selectedLine && Number.isFinite(proposedStart)
     ? proposeSchedule(editing, selectedLine, proposedStart, manualScopeKnown?orders:[], centers, capabilities,
       Date.now(), calendar, zone, manualScopeKnown?maintenance:[]) : null;
   if(proposal&&!manualScopeKnown)proposal.server_validation_required=true;
-  const suggestedGaps: any[] = availabilityVisible && selectedDuration && !selectedDuration.error ?
+  const suggestedGaps: any[] = maintenanceReady && selectedDuration && !selectedDuration.error ?
     freeGaps(selectedSchedule, Math.max(Date.now(), rangeStart), rangeEnd).gaps
       ?.map((gap: { start: number; finish: number }) => ({ ...gap,
         slot: firstAvailable([], gap.start, selectedDuration.totalMs, gap.finish, calendar, zone) }))
@@ -889,8 +890,9 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
     </div>
     {!canSeeResources && <p className="planning-warning-banner" role="status">{t('planningResourcesPermission')}</p>}
     <div className="planning-read-state" role="status" aria-live="off" data-board-completeness={maintenanceReady?'COMPLETE':maintenanceRead.error?'ERROR':'INCOMPLETE'} data-warning={!maintenanceReady&&!maintenanceRead.loading&&!completionRead.loading}>
-     <span role={maintenanceRead.error||completionRead.error?'alert':undefined}>{t(maintenanceReady?'planningAvailabilityReady':(maintenanceRead.loading||completionRead.loading)&&(maintenanceRead.data?.completeness==='COMPLETE'||completionWork.length>0)?'planningAvailabilityUpdating':maintenanceRead.error||completionRead.error?'mpBoardError':'mpAvailabilityUnknown')}</span>
-     <button type="button" disabled={maintenanceRead.loading||completionRead.loading} style={{visibility:maintenanceReady||maintenanceRead.loading||completionRead.loading?'hidden':'visible'}} onClick={()=>{maintenanceRead.reload();completionRead.reload();}}>{t('refresh')}</button>
+     <span>{t(maintenanceReady?'planningAvailabilityReady':availabilityRestricted?'planningAvailabilityRestricted':
+       availabilityError?'mpBoardError':availabilityLoading?'planningAvailabilityUpdating':'mpAvailabilityUnknown')}</span>
+     {!maintenanceReady&&!availabilityRestricted&&!availabilityLoading&&<button type="button" onClick={()=>{maintenanceRead.reload();completionRead.reload();}}>{t('refresh')}</button>}
     </div>
     {error && !editing && <p className="planning-warning-banner" role="alert">{t(error)}</p>}
     <div className="planning-workspace">
@@ -898,7 +900,7 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
       <header><h3 id="planning-needs-title">{t("planningWaitingTitle")} <span>{(queueType==='maintenance'?0:planningItems.length)+(queueType==='production'?0:unscheduledMaintenance.length)}</span></h3>
         </header>
       <div className="planning-queue-help"><p>{t('planningQueueHelp')}</p>
-        {can('maintenance','view') && can('factory','view') && <label>{t('planningWorkType')} <select value={queueType} onChange={event=>setQueueType(event.target.value)}>
+        {can('maintenancePlanning') && <label>{t('planningWorkType')} <select value={queueType} onChange={event=>setQueueType(event.target.value)}>
           <option value="all">{t('all')}</option><option value="production">{t('production')}</option><option value="maintenance">{t('maintenance')}</option>
         </select></label>}
         <label>{t('planningSort')} <select value={queueSort} onChange={e=>setQueueSort(e.target.value)}>
@@ -1005,7 +1007,7 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
           </div>
           {visibleLines.map((line) => {
             const schedule = lineSchedules.get(String(line.id)) || [];
-            const gaps = availabilityVisible ? freeGaps(sortedLineSchedule(line, orders, centers, capabilities,
+            const gaps = maintenanceReady ? freeGaps(sortedLineSchedule(line, orders, centers, capabilities,
               draggingId, calendar, zone, maintenance,dragging?.product_id),rangeStart,rangeEnd).gaps || [] : [];
             const maintenanceBlocks = maintenanceForLine(line);
             const conflicts = overlappingItems(sortedLineSchedule(line,visualOrders,centers,capabilities,null,calendar,zone,maintenance));

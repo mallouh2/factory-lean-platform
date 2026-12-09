@@ -1,7 +1,8 @@
 import {useTableDetails,TableDetailsAction} from '@/components/useTableDetails';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Field, localName } from '@/components/ui';
 import { formatDuration } from '@/utils/production-flow.mjs';
+import { localDateTimeToUtc } from '@/utils/manufacturing.mjs';
 import { useHistoryData } from '@/hooks/useHistoryData';
 import HistoryQueryState from '@/components/HistoryQueryState';
 import type { FeatureProps } from './types';
@@ -18,6 +19,8 @@ export default function LeanAnalysis({onDowntime,...props}:FeatureProps & {onDow
  const anchor=Number.isFinite(Date.parse(String(s.fetchedAt)))?new Date(s.fetchedAt).toISOString():initialAnchor;
  const [filters,setFilters]=useState<Record<string,string>>({}),[sort,setSort]=useState('loss_minutes'),[direction,setDirection]=useState('desc'),[page,setPage]=useState(1);
  const [selected,setSelected]=useState<LeanRow|null>(null),[libraries,setLibraries]=useState(false),[notice,setNotice]=useState(''),[opening,setOpening]=useState(false);
+ const createIntent=useRef<{key:string;id:string}|null>(null),creating=useRef(false);
+ const zone=String(s.factory?.timezone||'UTC');
  const [planActual,setPlanActual]=useState(()=>typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('report')==='plan-actual');
  const showPlanActual=planActual&&can('orders','view')&&can('lean','view');
  const openPlanActual=(open:boolean)=>{
@@ -27,11 +30,15 @@ export default function LeanAnalysis({onDowntime,...props}:FeatureProps & {onDow
   else url.searchParams.delete('report');
   window.history.replaceState(window.history.state,'',url);
  };
- const from=days==='custom'&&customFrom?new Date(customFrom).toISOString():new Date(Date.parse(anchor)-Number(days==='custom'?30:days)*86400000).toISOString();
- const to=days==='custom'&&customTo?new Date(customTo).toISOString():anchor;
+ let from=new Date(Date.parse(anchor)-Number(days==='custom'?30:days)*86400000).toISOString(),to=anchor,invalidPeriod=false;
+ if(days==='custom')try{
+  if(customFrom)from=localDateTimeToUtc(customFrom,zone);
+  if(customTo)to=localDateTimeToUtc(customTo,zone);
+  invalidPeriod=Date.parse(from)>=Date.parse(to);
+ }catch{invalidPeriod=true;}
  const url='/api/lean?'+new URLSearchParams({factory,from,to,sort,direction,page:String(page),...Object.fromEntries(Object.entries(filters).filter(([,v])=>v))});
  const identity=JSON.stringify({factory,days,customFrom,customTo,filters,sort,direction,page});
- const data=useHistoryData<{rows:LeanRow[];total:number;summary:LeanRow;open_initiatives:number;overdue_actions:number;sales_at_risk?:number;loss_ranking?:{id:string;name:string;name_ar?:string;minutes:number;cumulative:number}[]}>(!showPlanActual&&can('lean','view')?url:null,String(s.fetchedAt),identity);
+ const data=useHistoryData<{rows:LeanRow[];total:number;summary:LeanRow;open_initiatives:number;overdue_actions:number;sales_at_risk?:number;loss_ranking?:{id:string;name:string;name_ar?:string;minutes:number;cumulative:number}[]}>(!showPlanActual&&!invalidPeriod&&can('lean','view')?url:null,String(s.fetchedAt),identity);
  const library=useHistoryData<{causes:Row[]}>(showPlanActual?null:'/api/lean?'+new URLSearchParams({factory,mode:'library'}),String(s.fetchedAt));
  const change=(key:string,value:string)=>{setFilters(x=>({...x,[key]:value}));setPage(1);};
  const name=(table:string,id:unknown)=>localName(s.tables[table]?.find(x=>x.id===id),lang)||t('notAvailable');
@@ -39,15 +46,19 @@ export default function LeanAnalysis({onDowntime,...props}:FeatureProps & {onDow
  const selector=(key:string,label:string,rows:Row[]) => <Field label={t(label)}><select value={filters[key]||''} onChange={e=>change(key,e.target.value)}><option value="">{t('all')}</option>{rows.map(x=><option key={String(x.id)} value={String(x.id)}>{localName(x,lang)}</option>)}</select></Field>;
  if(showPlanActual)return <PlanActual {...props} onBack={()=>openPlanActual(false)}/>;
  if(libraries)return <LeanLibraries {...props} onBack={()=>{setLibraries(false);data.reload();library.reload();}}/>;
- if(selected)return <LeanProblem {...props} row={selected} from={from} to={to} refreshIdentity={identity} onBack={()=>{setSelected(null);data.reload();}}/>;
- async function open(row:LeanRow){setOpening(true);setNotice('');try{
-  let id=row.problem_id;
-  if(!id){
-   if(!can('lean','edit')&&!can('lean','create')){setSelected(row);return;}
-   const result=await command('lean_command',{factory,request_id:crypto.randomUUID(),operation:'problem',payload:{mechanism:row.mechanism,machine_id:row.machine_id,line_id:row.line_id,product_id:row.product_id,cause_id:row.cause_id,monitor_only:false,threshold_percent:10,expected_revision:0}}) as {id:string};id=result.id;
-  }
-  setSelected({...row,problem_id:id});
- }catch(e){setNotice(e instanceof Error?e.message:'error');}finally{setOpening(false);}}
+ if(selected)return <LeanProblem {...props} row={selected} from={from} to={to} refreshIdentity={identity}
+  createProblem={!selected.problem_id&&(can('lean','edit')||can('lean','create'))?()=>createProblem(selected):undefined}
+  creatingProblem={opening} createError={notice} onBack={()=>{setSelected(null);setNotice('');data.reload();}}/>;
+ async function createProblem(row:LeanRow){
+  if(creating.current||row.problem_id||(!can('lean','edit')&&!can('lean','create')))return;
+  const payload={mechanism:row.mechanism,machine_id:row.machine_id,line_id:row.line_id,product_id:row.product_id,cause_id:row.cause_id,monitor_only:false,threshold_percent:10,expected_revision:0};
+  const key=JSON.stringify([factory,payload]);
+  if(createIntent.current?.key!==key)createIntent.current={key,id:crypto.randomUUID()};
+  creating.current=true;setOpening(true);setNotice('');
+  try{const result=await command('lean_command',{factory,request_id:createIntent.current.id,operation:'problem',payload}) as {id:string};
+   createIntent.current=null;setSelected(current=>current===row?{...row,problem_id:result.id}:current);
+  }catch(e){setNotice(e instanceof Error?e.message:'error');}finally{creating.current=false;setOpening(false);}
+ }
  const rows=data.data?.rows||[];
  const ranking=data.data?.loss_ranking||[];
  const summary=data.data?.summary;
@@ -72,7 +83,7 @@ export default function LeanAnalysis({onDowntime,...props}:FeatureProps & {onDow
   const verified=status==='VERIFIED'&&row.initiative?.outcome&&row.initiative.outcome!=='INSUFFICIENT_DATA';
   const tone=verified?'teal':status==='OCCURRENCE'?'blue':'warning';
   return [
-   <><button className="lean-problem-link" disabled={stale} onClick={()=>void open(row)}>{causeFor(row)}</button><small>{t(row.mechanism==='scrap'?'leanHighScrap':'leanApprovedCause')}</small></>,
+   <><button className="lean-problem-link" disabled={stale||invalidPeriod} onClick={()=>{setNotice('');setSelected(row);}}>{causeFor(row)}</button><small>{t(row.mechanism==='scrap'?'leanHighScrap':'leanApprovedCause')}</small></>,
    <>{row.machine_id?<><strong>{name('work_centers',row.machine_id)}</strong>{lines&&<small>{lines}</small>}</>:lines||t('notAvailable')}</>,
    <><strong>{row.frequency==null?incomplete:q(row.frequency)}</strong>{row.frequency>=2&&<small className="lean-tag blue">{t('leanRecurringLabel')}</small>}</>,
    <><strong className={row.attention?.loss?'lean-value-loss':undefined}>{duration(row.loss_minutes)}</strong>
@@ -96,6 +107,7 @@ export default function LeanAnalysis({onDowntime,...props}:FeatureProps & {onDow
     {days==='custom'&&<>
      <Field label={t('from')}><input type="datetime-local" value={customFrom} onChange={e=>{setCustomFrom(e.target.value);setPage(1);}}/></Field>
      <Field label={t('to')}><input type="datetime-local" value={customTo} onChange={e=>{setCustomTo(e.target.value);setPage(1);}}/></Field>
+     <small>{t('planningFactoryTime')} · <bdi dir="ltr">{zone}</bdi></small>
     </>}
    </div>
    <details className="lean-more-filters"><summary>{t('leanMoreFilters')}{filterCount>0&&<> ({q(filterCount)})</>}</summary>
@@ -118,7 +130,7 @@ export default function LeanAnalysis({onDowntime,...props}:FeatureProps & {onDow
     </div>
    </details>
   </section>
-  <HistoryQueryState {...data} t={t}/>{notice&&<p role="alert">{t(notice)}</p>}
+  <HistoryQueryState {...data} t={t}/>{invalidPeriod&&<p role="alert">{t('leanInvalidCustomPeriod')}</p>}
   {summaries.length>0&&<dl className="lean-stat-strip">{summaries.map(metric=><div key={metric.label} className={metric.tone}>
    <dt>{t(metric.label)}</dt><dd><bdi>{metric.value}</bdi></dd>
    {['leanOpenInitiatives','leanOverdue'].includes(metric.label)&&<small>{t('leanFactoryWide')}</small>}

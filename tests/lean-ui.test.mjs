@@ -9,7 +9,7 @@ import ar from '../src/locales/ar.json' with {type:'json'};
 const require=createRequire(import.meta.url),react=require('react');
 const bundles={};
 for(const name of ['LeanAnalysis','LeanProblem']){
- const out=await build({entryPoints:[`src/features/${name}.tsx`],bundle:true,platform:'node',format:'cjs',packages:'external',write:false,logLevel:'silent',plugins:[{name:'scoped-reader',setup(b){b.onResolve({filter:/hooks\/useHistoryData$/},()=>({path:'lean-test-reader',external:true}));b.onLoad({filter:/\.module\.css$/},()=>({contents:'export default {};',loader:'js'}));}}]});
+ const out=await build({entryPoints:[`src/features/${name}.tsx`],bundle:true,platform:'node',format:'cjs',packages:'external',write:false,logLevel:'silent',plugins:[{name:'scoped-reader',setup(b){b.onResolve({filter:/hooks\/useHistoryData$/},()=>({path:'lean-test-reader',external:true}));b.onLoad({filter:/\.css$/},()=>({contents:'export default {};',loader:'js'}));}}]});
  bundles[name]=out.outputFiles[0].text;
 }
 const row={mechanism:'scrap',problem_id:'problem',cause_id:'cause',cause:'Cooling low',cause_ar:'مياه التبريد منخفضة',line_id:'L',product_id:'P',products:['P'],frequency:2,loss_minutes:15,scrap_kg:10,scrap_rate:2,lost_output_by_unit:{piece:30,meter:12},wip_by_unit:{piece:5},shifts:[null],runtime_missing:true};
@@ -92,4 +92,15 @@ test('specialized evidence stays in details and review-only users can open witho
  h.draw();await h.nodes().find(n=>n.props.className==='lean-problem-link').props.onClick();
  assert.equal(h.writes.length,0);
  assert.equal(h.draw().props.row.cause_id,row.cause_id);
+});
+
+test('an editor opens an unregistered cause read-only and explicitly creates it once',async()=>{
+ const h=harness('LeanAnalysis',{listData:{...list,rows:[{...row,problem_id:null}]}});
+ h.draw();h.nodes().find(n=>n.props.className==='lean-problem-link').props.onClick();
+ const detail=h.draw();assert.equal(detail.props.row.cause_id,row.cause_id);assert.equal(h.writes.length,0);
+ await Promise.all([detail.props.createProblem(),detail.props.createProblem()]);
+ assert.equal(h.writes.length,1);
+ assert.equal(h.writes[0].args.operation,'problem');
+ assert.equal(h.writes[0].args.payload.cause_id,row.cause_id);
+ assert.equal(h.draw().props.row.problem_id,'saved');
 });

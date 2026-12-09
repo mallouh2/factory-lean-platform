@@ -269,8 +269,8 @@ export default function ProductionRecordingV3(props:FeatureProps&{recordingItem?
     :endOnly?<section className="prv3-end-confirm"><h3>{t('prv3EndWithout')}</h3>{quantitySummary}<p>{t('prv3EndWithoutConfirm')}</p><button type="button" onClick={()=>setEndOnly(false)} disabled={busy}>{t('cancel')}</button><button type="button" className="primary" disabled={busy||!allowed||!currentSummary?.actual_start} onClick={()=>{if(currentSummary?.actual_start)void completeExecution({item:selected,actual_start:currentSummary.actual_start});}}>{t('prv3ConfirmEnd')}</button></section>
     :period==='previous'?<HistoricalProductionRecording {...props} onSucceeded={state=>{setOpen(false);setSavedNotice(state==='APPROVED'?'historicalApprovedSaved':'historicalPendingSaved');props.onCompletionClose?.();}}/>:mode==='existing'?null:<>
      {workError?message(workError,'error'):loading?message('prv3Loading'):null}
-     {workError&&<button type="button" onClick={()=>setRetry(n=>n+1)}>{t('refresh')}</button>}
      {!loading&&!workError&&workMessage&&message(workMessage,'warning')}
+     {(workError||(!loading&&workMessage==='prv3ExactUnavailable'))&&<button type="button" onClick={()=>setRetry(n=>n+1)}>{t('refresh')}</button>}
      {summaryError&&<>{message('prv3SummaryUnavailable','error')}<button type="button" onClick={()=>setRetry(n=>n+1)}>{t('refresh')}</button></>}
      {selected&&!row&&currentSummary&&<section className="prv3-work"><h3>{String(product?.[lang==='ar'?'name_ar':'name']||product?.name||currentSummary.code)}</h3><p><bdi dir="ltr">{currentSummary.code}</bdi> · {String(line?.[lang==='ar'?'name_ar':'name']||line?.name||'')}</p>{quantitySummary}</section>}
      {selected&&can('lines','view')&&<details className="prv3-details"><summary>{t('materialPreparation')}</summary><ProductionMaterials props={props} item={selected} onChanged={()=>{setRetry(v=>v+1);void props.refreshSnapshot?.();}}/></details>}
@@ -285,7 +285,7 @@ export default function ProductionRecordingV3(props:FeatureProps&{recordingItem?
         <section className="prv3-work"><h3>{name(row,'product')}</h3><p><OrderReference reference={row.item_code} item={row.item_id}/> · {name(row,'line')} · {t(workKind)}</p><span className={`prv3-badge ${row.status==='completed'?'idle':'success'}`}>{t(row.status==='completed'?'prv3Completed':'prv3Active')}</span>{row.status==='completed'&&row.actual_finish&&<p>{t('prv3CompletedAt')} {formatTime(row.actual_finish,lang,String(s.factory?.timezone||occ?.timezone||'UTC'))}</p>}</section>
         {quantitySummary}
 
-        {outputError&&message('recordingUnavailable','error')}{outputPaused&&message('outputPaused','info')}
+        {outputError&&<>{message('recordingUnavailable','error')}<button type="button" onClick={()=>setRetry(n=>n+1)}>{t('refresh')}</button></>}{outputPaused&&message('outputPaused','info')}
         {occ&&<details className="prv3-details"><summary>{t('prv3ShiftDetails')}</summary><p className="prv3-shift">{lang==='ar'?occ.name_ar||occ.name:occ.name} · <bdi>{occ.business_date}</bdi><br/>{formatTime(occ.starts_at,lang,String(s.factory?.timezone||occ.timezone))} — {formatTime(occ.ends_at,lang,String(s.factory?.timezone||occ.timezone))}</p></details>}
         {currentSummary?.makeup_committed&&message('prv3MakeupCommitted','warning')}
         {row.status==='completed'&&row.same_shift_recording_available===true&&canRecordWork(workPage,row)&&message('prv3CompletedSameShift','info')}

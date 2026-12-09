@@ -48,7 +48,7 @@ export function LeanPrioritization({problem,loading,error,busy,t,onSave,onReload
   {edit&&!awaiting&&<button type="button" disabled={busy} onClick={()=>{setDraft(null);onReload();}}>{t('cancel')}</button>}
  </form>;
 }
-export default function LeanProblem({row,from,to,refreshIdentity,onBack,...props}:FeatureProps & {row:LeanRow;from:string;to:string;refreshIdentity?:string;onBack:()=>void}){
+export default function LeanProblem({row,from,to,refreshIdentity,onBack,createProblem,creatingProblem,createError,...props}:FeatureProps & {row:LeanRow;from:string;to:string;refreshIdentity?:string;onBack:()=>void;createProblem?:()=>void;creatingProblem?:boolean;createError?:string}){
  const {snapshot:s,t,lang,command,can}=props,factory=String(s.factory?.id||''),zone=String(s.factory?.timezone||'UTC');
  const [page,setPage]=useState(1),[revision,setRevision]=useState(0),[shift,setShift]=useState<string|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [title,setTitle]=useState(''),[product,setProduct]=useState(String(row.product_id||row.products?.[0]||''));
@@ -77,6 +77,8 @@ export default function LeanProblem({row,from,to,refreshIdentity,onBack,...props
  const measure=(values:Record<string,number|null>|undefined)=>values&&Object.values(values).some(value=>value!=null)?typedMetric(values,lang):insufficient;
  return <section className="lean-page lean-detail" dir={lang==='ar'?'rtl':'ltr'}><header className="lean-header"><div><button onClick={onBack}>← {t('leanProblems')}</button><h2>{lang==='ar'?row.cause_ar||row.cause:row.cause}</h2><p>{row.machine_id?name('work_centers',row.machine_id):name('production_lines',row.line_id)} · {(row.products||[row.product_id]).map((id:string)=>name('products',id)).join(' · ')}</p></div>
   <div><strong>{t((detail?.problem?.monitor_only??row.monitor_only)?'leanMonitorOnly':current?'lean'+initiativeStatus(actions.filter(a=>a.initiative_id===current.id),current):previous?'leanVERIFIED':'leanOccurrence')}</strong>{recurred?.recurred&&<p role="status">{t('leanRecurred')}</p>}</div></header>
+  {createProblem&&detail&&!detail.problem&&!data.loading&&!data.error&&<div><button type="button" className="primary" disabled={creatingProblem} onClick={createProblem}>{t('leanCreateProblem')}</button></div>}
+  {createError&&<p className="notice" role="alert">{t(createError)}</p>}
   <div className="lean-summary">{[['leanFrequency',metrics.frequency==null?insufficient:q(metrics.frequency)],['leanEffectiveLoss',metrics.loss_minutes==null?insufficient:formatDuration(Number(metrics.loss_minutes),lang)],['recordingScrap',metrics.scrap_kg==null?insufficient:q(metrics.scrap_kg)+' kg'],['leanScrapRate',metrics.scrap_rate==null?insufficient:q(metrics.scrap_rate)+'%'],['leanLostOutput',measure(metrics.lost_output_by_unit)],['unfinishedQuantity',measure(metrics.wip_by_unit)]].map(([label,value])=><div key={label}><span>{t(label)}</span><strong>{value}</strong></div>)}</div>
   <p className="muted">{t('leanEvidenceHelp')}</p><div className="lean-query-feedback"><HistoryQueryState {...data} t={t}/></div>{error&&<p className="notice" role="alert">{t(error)}</p>}
   <details className="lean-specialized">
