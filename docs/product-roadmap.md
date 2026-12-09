@@ -31,3 +31,7 @@ The [experimental forecasting foundation](aps-phase-3b-forecasting-design.md#pha
 ### APS Phase 3B.3B reliability and uncertainty
 
 The [prospective reliability foundation](aps-phase-3b-forecasting-design.md#phase-3b3b-reliability-and-qualification-foundation) is installed locally and passed focused integrated acceptance. A product-specific lead-time contract and independent prospective evidence precede qualification. The current application continues to use confirmed demand.
+
+### APS Phase 3B.3C shadow operational usefulness
+
+The [shadow comparison foundation](aps-phase-3b3c-shadow-evaluation.md) compares confirmed-only and forecast-informed scenarios on the same frozen synthetic inputs. The next evidence gate is a prospective opening snapshot for one eligible cohort and comparison against Basic Planning. Operational activation and realized benefit remain separate decisions.

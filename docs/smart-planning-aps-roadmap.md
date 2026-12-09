@@ -159,3 +159,7 @@ These are synthetic acceptance cases for the authorized implementation phases. E
 ### Phase 3B.3B reliability gate
 
 The [reliability foundation](aps-phase-3b-forecasting-design.md#phase-3b3b-reliability-and-qualification-foundation) implements cumulative-demand comparison, empirical uncertainty and a frozen prospective study contract. The private ledger and deadline correction passed local integrated acceptance. Confirmed-only Planning remains the fallback. Phase 3B.4, forecast consumption and operational policy require separate approval.
+
+### Phase 3B.3C shadow usefulness gate
+
+The [deterministic shadow evaluation](aps-phase-3b3c-shadow-evaluation.md) verifies matched scenarios, same-bucket consumption and conservation on synthetic evidence. A canonical read-only diagnostic withholds comparison where inputs or genuine forecast evidence are unavailable. Next, verify one approved cohort's prospective opening snapshot and compare the conventional reference with Basic Planning before evaluating actual service and inventory effects.

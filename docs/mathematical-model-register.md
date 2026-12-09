@@ -95,3 +95,7 @@ Model maturity and implementation status must be recorded independently. An impl
 ## FL-MM-APS3-01 · Phase 3B.3B reliability
 
 [Phase 3B.3B reliability](aps-phase-3b-forecasting-design.md#phase-3b3b-reliability-and-qualification-foundation) specifies frozen selection, calibration and holdout partitions, cumulative lead-time error and matched skill, horizon-specific residual ranks, direct cumulative intervals, Winkler and pinball scoring, drift diagnostics and fail-closed qualification. Hand cases and isolated ledger checks passed. The ledger and deadline correction are installed and passed focused integrated acceptance. Operational thresholds and forecasting remain unapproved.
+
+## FL-MM-APS3-02 · Phase 3B.3C shadow comparison
+
+[Shadow operational usefulness](aps-phase-3b3c-shadow-evaluation.md) defines same-bucket residual consumption, opening-plus-movements quantity conservation, hourly feasibility and paired metrics. The deterministic control is a simplified conventional reference. Synthetic replenishment, cost and demand timing assumptions support software and calculation verification. Actual Planning parity and plant usefulness require separate evidence.
