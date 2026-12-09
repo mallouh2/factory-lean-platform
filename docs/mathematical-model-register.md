@@ -99,3 +99,5 @@ Model maturity and implementation status must be recorded independently. An impl
 ## FL-MM-APS3-02 · Phase 3B.3C shadow comparison
 
 [Shadow operational usefulness](aps-phase-3b3c-shadow-evaluation.md) defines same-bucket residual consumption, opening-plus-movements quantity conservation, hourly feasibility and paired metrics. The deterministic control is a simplified conventional reference. Synthetic replenishment, cost and demand timing assumptions support software and calculation verification. Actual Planning parity and plant usefulness require separate evidence.
+
+The [Phase 3B.3D model extension](aps-phase-3b3d-canonical-opening.md) adds a versioned QA opening capture, bounded rule-level comparator, global firm-demand protection, explicit simulated dispatch and elapsed service denominators. Exact matches apply by rule, with unsupported evidence and manual decisions reported separately.

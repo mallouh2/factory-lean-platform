@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 
 export const shadowVersion = 'aps3b-shadow-1';
+export const protectedShadowVersion = 'aps3b-shadow-2';
 export const deliveryTarget = 'delivery-requirements';
 export const quantity = value => Number.isFinite(value) && value >= 0;
 export const checked = (test, reason) => { if (!test) throw new RangeError(reason); };
@@ -38,15 +39,19 @@ function freeze(value) {
   return value;
 }
 
-export function freezeShadowExperiment(input) {
+export function freezeShadowExperiment(input,{version=shadowVersion}={}) {
   const s=structuredClone(input);
+  checked([shadowVersion,protectedShadowVersion].includes(version),'unsupported shadow version');
+  const enhanced=version===protectedShadowVersion;
   checked(s.evidence==='synthetic' && s.scope?.factory && s.scope?.authorization && s.snapshot?.reference && s.policy?.version,
     'only authorized synthetic operating snapshots are supported');
   checked(typeof s.origin==='string' && Number.isFinite(Date.parse(s.origin)) && s.snapshot.asOf===s.origin &&
     typeof s.snapshot.availability==='string' && s.snapshot.availability.length && Array.isArray(s.assumptions) &&
     Number.isInteger(s.horizon) && s.horizon>0 && s.horizon<=336, 'invalid opening cutoff or hourly horizon');
   const tick=value=>Number.isInteger(value)&&value>=0&&value<=s.horizon;
-  const period=range=>tick(range.from)&&tick(range.until)&&range.from<range.until;
+  const future=value=>Number.isInteger(value)&&value>=0&&value<=(enhanced?8760:s.horizon);
+  const due=value=>enhanced&&Number.isInteger(value)&&value<0&&value>=-8760||future(value);
+  const period=range=>future(range.from)&&future(range.until)&&range.from<range.until;
   const factory=s.scope.factory;
   const collections=['products','materials','lines','orders','receipts','protectedJobs','replenishment','events','forecasts'];
   for (const name of collections) {
@@ -79,6 +84,8 @@ export function freezeShadowExperiment(input) {
     for(const cap of line.capabilities){
       checked(matches(cap.product,cap.unit)&&quantity(cap.rate)&&cap.rate>0&&Number.isInteger(cap.lead)&&cap.lead>0,
         'unknown lead time or incompatible capability');
+      if(enhanced) checked(quantity(cap.increment)&&cap.increment>0,'unsupported production increment');
+      if(enhanced) checked(future(cap.receiptLag),'unsupported physical receipt delay');
       validateMaterials(cap.recipe);
       checked(Array.isArray(cap.transitions)&&new Set(cap.transitions.map(rule=>rule.from)).size===cap.transitions.length,
         'invalid changeover rules');
@@ -91,22 +98,26 @@ export function freezeShadowExperiment(input) {
     checked(line.lastProduct===null||products.has(line.lastProduct),'unknown line configuration');
   }
   function validOrder(o, opening){
-    checked(matches(o.product,o.unit)&&o.order && o.population && (o.due===null||tick(o.due)) && quantity(o.total), 'invalid confirmed commitment');
+    checked(matches(o.product,o.unit)&&o.order && o.population && (o.due===null||due(o.due)) && quantity(o.total), 'invalid confirmed commitment');
+    if(enhanced) checked(o.dispatchAt===null||future(o.dispatchAt),'explicit supported shipment time required');
     if(opening) checked(quantity(o.fulfilled)&&quantity(o.reserved)&&o.fulfilled+o.reserved<=o.total,'invalid opening fulfillment or reservation');
   }
   for(const o of s.orders) validOrder(o,true);
   for(const p of s.products) checked(s.orders.filter(o=>o.product===p.id).reduce((n,o)=>n+o.reserved,0)<=p.onHand-p.held,
     'opening reservation exceeds usable inventory');
   const stockIds=new Map([...products,...materials]);
-  for(const row of s.receipts) checked(stockIds.get(row.stock)?.unit===row.unit && Boolean(row.unit) && quantity(row.quantity)&&tick(row.at)&&
+  for(const row of s.receipts) checked(stockIds.get(row.stock)?.unit===row.unit && Boolean(row.unit) && quantity(row.quantity)&&future(row.at)&&
     (row.lineId==null||s.orders.some(o=>o.id===row.lineId&&o.product===row.stock)), 'invalid confirmed supply or allocation');
   for(const job of s.protectedJobs){
-    checked(!s.receipts.some(r=>r.id===job.id)&&period(job)&&quantity(job.quantity)&&s.lines.some(line=>line.id===job.line&&
+    const running=enhanced&&job.openingBasis==='materials-already-issued'&&Number.isInteger(job.from)&&job.from<0&&
+      future(job.until)&&job.until>0&&Array.isArray(job.materials)&&job.materials.length===0;
+    checked(!s.receipts.some(r=>r.id===job.id)&&(period(job)||running)&&quantity(job.quantity)&&s.lines.some(line=>line.id===job.line&&
       line.capabilities.some(cap=>cap.product===job.product&&cap.unit===job.unit)), 'invalid or duplicated protected production');
+    if(enhanced) checked(future(job.receiptAt)&&job.receiptAt>=job.until,'missing physical receipt timing for protected work');
     validateMaterials(job.materials);
     checked(!s.protectedJobs.some(other=>other.id!==job.id&&other.line===job.line&&other.from<job.until&&job.from<other.until), 'overlapping protected production');
   }
-  checked(s.replenishment.every(row=>matches(row.product,row.unit)&&tick(row.due)&&quantity(row.quantity)&&row.authority), 'invalid approved replenishment input');
+  checked(s.replenishment.every(row=>matches(row.product,row.unit)&&future(row.due)&&quantity(row.quantity)&&row.authority), 'invalid approved replenishment input');
   for(const event of s.events){
     checked(tick(event.at)&&event.at>0,'invalid future event time');
     if(event.kind==='demand') validOrder(event,false);
@@ -115,17 +126,17 @@ export function freezeShadowExperiment(input) {
     else checked(false,'unsupported future event');
   }
   for(const f of s.forecasts){
-    checked(period(f)&&matches(f.product,f.unit)&&f.target===deliveryTarget&&f.forecastVersion&&f.model&&f.evidence==='synthetic',
+    checked(period(f)&&tick(f.until)&&matches(f.product,f.unit)&&f.target===deliveryTarget&&f.forecastVersion&&f.model&&f.evidence==='synthetic',
       'forecast is unavailable or incompatible with requested delivery timing');
     consumeForecast(f,[]);
     checked(!s.forecasts.some(other=>other.id!==f.id&&other.product===f.product&&other.population===f.population&&
       other.from<f.until&&f.from<other.until),'multiple forecasts consume the same population period');
   }
-  const payload={...s,version:shadowVersion,baseline:'simplified-conventional-reference'};
+  const payload={...s,version,baseline:'simplified-conventional-reference'};
   return freeze({...payload,id:digest(payload)});
 }
 
 export function verifyShadowExperiment({id,...payload}) {
-  checked(payload.version===shadowVersion&&payload.evidence==='synthetic'&&
+  checked([shadowVersion,protectedShadowVersion].includes(payload.version)&&payload.evidence==='synthetic'&&
     payload.baseline==='simplified-conventional-reference'&&digest(payload)===id,'shadow snapshot identity changed');
 }

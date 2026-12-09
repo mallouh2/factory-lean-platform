@@ -163,3 +163,7 @@ The [reliability foundation](aps-phase-3b-forecasting-design.md#phase-3b3b-relia
 ### Phase 3B.3C shadow usefulness gate
 
 The [deterministic shadow evaluation](aps-phase-3b3c-shadow-evaluation.md) verifies matched scenarios, same-bucket consumption and conservation on synthetic evidence. A canonical read-only diagnostic withholds comparison where inputs or genuine forecast evidence are unavailable. Next, verify one approved cohort's prospective opening snapshot and compare the conventional reference with Basic Planning before evaluating actual service and inventory effects.
+
+### Phase 3B.3D canonical capture gate
+
+The [canonical snapshot and comparator](aps-phase-3b3d-canonical-opening.md) verify read-only capture and agreement for bounded rules. The local QA cohort remains incomplete for genuine evaluation. Resolve custody, dispatch, lead time and active work mapping, then freeze an authorized prospective study when comparable evidence exists.

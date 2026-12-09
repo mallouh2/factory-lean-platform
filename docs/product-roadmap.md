@@ -35,3 +35,7 @@ The [prospective reliability foundation](aps-phase-3b-forecasting-design.md#phas
 ### APS Phase 3B.3C shadow operational usefulness
 
 The [shadow comparison foundation](aps-phase-3b3c-shadow-evaluation.md) compares confirmed-only and forecast-informed scenarios on the same frozen synthetic inputs. The next evidence gate is a prospective opening snapshot for one eligible cohort and comparison against Basic Planning. Operational activation and realized benefit remain separate decisions.
+
+### APS Phase 3B.3D canonical opening and comparator
+
+The [canonical opening capture](aps-phase-3b3d-canonical-opening.md) and rule-level Basic Planning comparison support one bounded local QA cohort. An authoritative operating mapping and qualified forecast remain prerequisites for genuine prospective usefulness. Operational influence remains disabled.

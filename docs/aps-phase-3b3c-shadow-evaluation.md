@@ -26,4 +26,4 @@ The future presentation contract leads with simulated service, inventory and cap
 
 ## Next evidence slice
 
-First assemble a versioned prospective opening snapshot for one authorized cohort and compare the conventional reference against Basic Planning on matched historical or elapsed decisions with known availability. Resolve authoritative replenishment lead and review period, shipment sequencing and cancellations after fulfillment, material custody, maintenance recovery, and costing or occupancy authority. Then run a shadow comparison on eligible later outcomes. Preserve the operational activation, forecast-consumption, stock-policy and financial-claims boundaries.
+The [Phase 3B.3D canonical opening and comparator review](aps-phase-3b3d-canonical-opening.md) adds a bounded QA opening capture and rule-level Basic Planning comparison. Version 1 remains available for reproducing the original controlled evidence. Use shadow version 2 for new synthetic tests of globally protected customer demand, explicit dispatch eligibility, opening continuation and terminal maturity. A genuine comparison still requires an authoritative cohort mapping and approved evidence.

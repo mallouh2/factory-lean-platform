@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {consumeForecast,freezeShadowExperiment} from '../src/services/aps3b-shadow-contract.mjs';
+import {consumeForecast,freezeShadowExperiment,protectedShadowVersion} from '../src/services/aps3b-shadow-contract.mjs';
 import {compareShadowScenarios} from '../src/services/aps3b-shadow-simulation.mjs';
 import {readCanonicalShadowEligibility} from '../src/services/aps3b-shadow-canonical.mjs';
+import {reviewPlanningRules} from '../src/services/aps3b-shadow-parity.mjs';
 
 const F='11111111-1111-4111-8111-111111111111', P='22222222-2222-4222-8222-222222222222';
 const known=row=>({factory:F,knownAt:0,...row});
@@ -161,4 +162,69 @@ test('read-only canonical eligibility rejects writable sessions and scopes exact
   assert.equal(result.reason,'productOutsideScope');
   assert.equal(calls.length,2);assert.ok(calls.every(sql=>sql.startsWith('select ')));
   assert.match(calls[1],new RegExp(`where p.factory_id='${F}'::uuid and p.id='${P}'::uuid`));
+});
+
+const v2=patch=>compareShadowScenarios(freezeShadowExperiment(experiment(patch),{version:protectedShadowVersion}));
+const incrementalCap=id=>({...capability(id,[transition(),transition(id,0)]),increment:5,receiptLag:0});
+
+test('known customer work on a later-opening line outranks optional preparation on an earlier line',()=>{
+  const early={...line,id:'A',capabilities:[incrementalCap('other')]};
+  const later={...line,id:'B',open:[{from:3,until:10}],capabilities:[incrementalCap('pipe')]};
+  const r=v2({products:[product(),product('other')],materials:[{...material,onHand:20}],lines:[early,later],
+    orders:[{...order('firm',20,7),dispatchAt:7}],forecasts:[predicted(20,{product:'other'})]});
+  assert.equal(r.forecast.proposed.length,1);
+  assert.deepEqual(r.forecast.proposed[0],{...r.baseline.proposed[0],line:'B',reason:'customer',quantity:20});
+  assert.equal(r.forecast.proposed[0].from,3);
+  assert.equal(m(r).onTimeRate,1);
+});
+
+test('terminal work and supply remain visible, and unelapsed due dates do not enter service denominators',()=>{
+  const r=v2({products:[{...product(),onHand:7}],lines:[{...line,open:[{from:0,until:14}],capabilities:[incrementalCap('pipe')]}],
+    protectedJobs:[known({id:'running',line:'L1',product:'pipe',unit:'m',from:-2,until:12,receiptAt:13,quantity:20,materials:[],openingBasis:'materials-already-issued'})],
+    receipts:[known({id:'future',stock:'pipe',unit:'m',quantity:10,at:15,lineId:'later'})],
+    orders:[{...order('later',20,16),dispatchAt:16,reserved:7},{...order('today',6,8),dispatchAt:null},{...order('undated',3,null),dispatchAt:null}]});
+  assert.equal(m(r).datedRequested,6);assert.equal(m(r).lateOutstanding,6);
+  assert.equal(m(r).notYetDueOutstanding,20);assert.equal(m(r).undatedOutstanding,3);
+  assert.equal(m(r).reserved,7);assert.equal(m(r).ending,7);
+  assert.equal(r.forecast.terminal.work[0].id,'running');assert.equal(r.forecast.terminal.receipts[0].id,'future');
+  assert.equal(r.forecast.proposed.length,0);assert.equal(r.forecast.metrics.production.material.length,0);
+});
+
+test('opening continuation credits only remaining output, with explicit dispatch and production increments',()=>{
+  const r=v2({orders:[{...order('O',23,5),dispatchAt:5}],lines:[{...line,capabilities:[incrementalCap('pipe')]}],
+    protectedJobs:[known({id:'running',line:'L1',product:'pipe',unit:'m',from:-2,until:2,receiptAt:2,quantity:11,materials:[],openingBasis:'materials-already-issued'})]});
+  assert.equal(r.forecast.outcomes.find(row=>row.id==='running').quantity,11);
+  assert.equal(r.forecast.proposed[0].quantity,10);assert.equal(m(r).outstanding,2);
+  assert.equal(r.forecast.metrics.production.material[0].quantity,10);
+  assert.ok(r.forecast.outcomes.filter(row=>row.state==='fulfilled').every(row=>row.at>=5));
+});
+
+test('physical receipt follows production completion and gates shipment and terminal stock',()=>{
+  const runAt=receiptLag=>v2({orders:[{...order('O',10,3),dispatchAt:2}],lines:[{...line,capabilities:[{...incrementalCap('pipe'),receiptLag}]}]});
+  const onHand=runAt(2).forecast;
+  assert.deepEqual(onHand.outcomes.map(o=>[o.state,o.at]),[['completed',2],['production-receipt',4],['fulfilled',4]]);
+  assert.equal(onHand.proposed.length,1);
+  const beyond=runAt(12).forecast;
+  assert.equal(beyond.proposed.length,1);
+  assert.ok(!beyond.outcomes.some(o=>o.state==='production-receipt'));
+  assert.equal(beyond.terminal.pendingProductionReceipts[0].at,14);
+  assert.equal(beyond.metrics.products[0].ending,0);
+});
+
+test('Basic Planning parity uses existing rate, duration, protected placement and rejection logic',()=>{
+  const at=Date.parse('2026-12-01T08:00:00Z');
+  const item={id:'candidate',product_id:'pipe',unit:'meter',status:'planned',target_quantity:'20'};
+  const control={order:item,lines:[{id:'L1'}],centers:[{id:'WC1',line_id:'L1'}],
+    capabilities:[{work_center_id:'WC1',product_id:'pipe',rate:10,rate_unit:'meter',setup_minutes:60}],
+    jobs:[{...item,id:'frozen',line_id:'L1',start_time:new Date(at).toISOString(),expected_finish:new Date(at+3600000).toISOString()}],
+    site:{timezone:'UTC',working_days_mask:127,workday_start:'07:00',workday_end:'17:00'},maintenance:[],now:at};
+  const rows=reviewPlanningRules(control);
+  for(const rule of ['lineCompatibility','duration:L1','protectedInterval:frozen'])
+    assert.equal(rows.find(row=>row.rule===rule).classification,'exact-agreement');
+  assert.equal(rows.find(row=>row.rule==='requestedPlacement:L1').basic,'planningOverlap');
+  const finer=reviewPlanningRules({...control,order:{...item,target_quantity:'15'}});
+  assert.equal(finer.find(row=>row.rule==='duration:L1').classification,'explained-policy-difference');
+  const wrongUnit=reviewPlanningRules({...control,order:{...item,unit:'kg'}});
+  assert.equal(wrongUnit.find(row=>row.rule==='duration:L1').basic,'planningMissingRate');
+  assert.equal(wrongUnit.find(row=>row.rule==='duration:L1').shadow,'rejected');
 });

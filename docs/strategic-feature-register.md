@@ -174,3 +174,5 @@ Support FL-SF-02 and FL-SF-12 through [as-of demand and matched experimental bas
 [Phase 3B.3B](aps-phase-3b-forecasting-design.md#phase-3b3b-reliability-and-qualification-foundation) provides experimental reliability and uncertainty contracts. The local ledger and deadline correction passed focused integrated acceptance. A later shadow comparison must measure service, delivery reliability, shortages, inventory exposure, capacity and cost on a common baseline. Operational adoption requires a separate decision.
 
 [Phase 3B.3C](aps-phase-3b3c-shadow-evaluation.md) implements the bounded synthetic comparison for FL-SF-01, FL-SF-02, FL-SF-03 and FL-SF-12. Authoritative lead time, calibrated forecast evidence, Basic Planning parity and measured operational attribution remain gates. Forecast influence, inventory policy changes and cost or benefit automation remain deferred.
+
+[Phase 3B.3D](aps-phase-3b3d-canonical-opening.md) provides a bounded QA capture and rule-level comparator for these features. Full Basic Planning parity and genuine attributed benefits still require approved operating mappings and prospective evidence.

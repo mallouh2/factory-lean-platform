@@ -1,4 +1,4 @@
-import {checked,consumeForecast,deliveryTarget,verifyShadowExperiment} from './aps3b-shadow-contract.mjs';
+import {checked,consumeForecast,deliveryTarget,protectedShadowVersion,verifyShadowExperiment} from './aps3b-shadow-contract.mjs';
 import {freeGaps} from '../utils/planning.mjs';
 
 const sum=(rows,fn)=>rows.reduce((n,row)=>n+fn(row),0);
@@ -10,11 +10,12 @@ const equal=(a,b)=>Math.abs(a-b)<=1e-9*Math.max(1,Math.abs(a),Math.abs(b));
 const ratio=(a,b)=>b===0?null:a/b;
 
 function simulate(s,forecasts){
+  const enhanced=s.version===protectedShadowVersion;
   const stock=new Map([...s.products,...s.materials].map(p=>[p.id,{...p,opening:p.onHand,added:0,used:0,
     area:0,freeArea:0,reservedArea:0,peak:p.onHand,peakBackorder:0,backorderHours:0,shortageHours:0}]));
   const lines=s.lines.map(l=>({...l,blocks:[...l.blocks],active:null,productive:0,setup:0,capacity:0})).sort((a,b)=>lexical(a.id,b.id));
   const orders=new Map(s.orders.map(o=>[o.id,{...o,knownAtOrigin:o.total,shipped:o.fulfilled,onTime:0,late:0}]));
-  const problems=[], starts=[], outcomes=[], usage=new Map(), scrap=new Map();
+  const problems=[], starts=[], outcomes=[], pendingReceipts=[], usage=new Map(), scrap=new Map();
   let setupCost=0, lotCost=0, scrapCost=0;
   const capacityUnknown=s.protectedJobs.length>0;
   let setupCostKnown=true, lotCostKnown=true, scrapCostKnown=true;
@@ -66,10 +67,16 @@ function simulate(s,forecasts){
       if(o) o.reserved+=Math.min(r.quantity,short(remaining(o),o.reserved));
       audit('receipt',t);
     }
+    for(const receipt of pendingReceipts.filter(r=>r.at===t)){
+      move(receipt.product,receipt.quantity);
+      outcomes.push({id:receipt.id,at:t,state:'production-receipt',quantity:receipt.quantity,protected:receipt.protected});
+      audit('production receipt',t);
+    }
   }
   function ship(t){
     const priority=[...orders.values()].sort((a,b)=>(a.due??Infinity)-(b.due??Infinity)||lexical(a.id,b.id));
     for(const o of priority){
+      if(enhanced&&(o.dispatchAt===null||o.dispatchAt>t)) continue;
       const p=stock.get(o.product);
       const allocated=o.reserved;
       const delivered=Math.min(remaining(o),allocated+free(p));
@@ -84,12 +91,19 @@ function simulate(s,forecasts){
       const job=l.active;
       if(job?.until!==t) continue;
       l.active=null;l.lastProduct=job.product;
-      move(job.product,job.quantity);outcomes.push({id:job.id,at:t,state:'completed',quantity:job.quantity,protected:job.protected});
+      if(enhanced) pendingReceipts.push({id:job.id,product:job.product,quantity:job.quantity,at:job.receiptAt,protected:job.protected});
+      else move(job.product,job.quantity);
+      outcomes.push({id:job.id,at:t,state:'completed',quantity:job.quantity,protected:job.protected});
       audit('completion',t);
     }
   }
   const available=(l,t)=>l.open.some(r=>open(r,t))&&!l.blocks.some(r=>open(r,t));
   const contiguous=(l,from,until)=>Array.from({length:until-from},(_,i)=>from+i).every(t=>available(l,t));
+  for(const job of s.protectedJobs.filter(j=>j.from<0)){
+    const line=lines.find(l=>l.id===job.line);
+    checked(contiguous(line,0,job.until),'opening work has unverified continuous capacity');
+    line.active={...job,protected:true};
+  }
   const hasMaterials=rows=>rows.every(r=>r.quantity<=free(stock.get(r.id))+1e-9);
   function useMaterials(rows){
     for(const r of rows){move(r.id,-r.quantity);usage.set(r.id,(usage.get(r.id)??0)+r.quantity);}
@@ -123,7 +137,7 @@ function simulate(s,forecasts){
         earmarked.set(m.id,(earmarked.get(m.id)??0)+quantity);
         feasible &&= equal(quantity,needed);
       }
-      if(feasible) completion.push({product:job.product,left:job.quantity,at:job.until});
+      if(feasible) completion.push({product:job.product,left:job.quantity,at:enhanced?job.receiptAt:job.until});
     }
     return {earmarked,completion};
   }
@@ -139,7 +153,8 @@ function simulate(s,forecasts){
     const supply=[...finished.map(p=>({product:p.id,left:free(p),at:t})),
       ...s.receipts.filter(r=>r.at>t&&finished.some(p=>p.id===r.stock)).map(r=>({product:r.stock,left:r.quantity,at:r.at,owner:r.lineId})),
       ...protectedSupply,
-      ...lines.filter(l=>l.active).map(({active:j})=>({product:j.product,left:j.quantity,at:j.until}))];
+      ...lines.filter(l=>l.active).map(({active:j})=>({product:j.product,left:j.quantity,at:enhanced?j.receiptAt:j.until})),
+      ...pendingReceipts.filter(r=>r.at>t).map(r=>({product:r.product,left:r.quantity,at:r.at}))];
     return [...demand,...required,...optional].sort((a,b)=>a.rank-b.rank||a.due-b.due||lexical(a.id,b.id)).map(r=>{
       let need=r.quantity;
       // Use dedicated supply first. Unused dedicated supply stays with its original commitment.
@@ -147,13 +162,13 @@ function simulate(s,forecasts){
         .sort((a,b)=>Number(Boolean(b.owner))-Number(Boolean(a.owner))||a.at-b.at);
       for(const p of eligible){const allocated=Math.min(p.left,need);p.left-=allocated;need-=allocated;}
       // Existing hypothetical work may finish late. Avoid creating a duplicate replacement.
-      for(const p of supply.filter(p=>p.product===r.product&&p.at>Math.max(t,r.due)&&p.at<=s.horizon&&(!p.owner||p.owner===r.owner))){
+      for(const p of supply.filter(p=>p.product===r.product&&p.at>Math.max(t,r.due)&&(enhanced||p.at<=s.horizon)&&(!p.owner||p.owner===r.owner))){
         const allocated=Math.min(p.left,need);p.left-=allocated;need-=allocated;
       }
       return {...r,quantity:need};
     }).filter(r=>r.quantity>1e-9);
   }
-  function propose(l,t){
+  function propose(l,t,rank){
     if(l.active||!available(l,t)) return;
     const protectedSlots=s.protectedJobs.filter(j=>j.line===l.id)
       .map(j=>({start:j.from,finish:j.until})).sort((a,b)=>a.start-b.start);
@@ -163,14 +178,20 @@ function simulate(s,forecasts){
     while(end<gap.finish&&available(l,end)) end++;
     const {earmarked,completion}=projectProtected(t);
     const availableMaterial=id=>short(free(stock.get(id)),earmarked.get(id)??0);
-    for(const req of requirements(t,completion)){
+    const outstanding=requirements(t,completion);
+    // A conservative global gate protects known firm work even when its feasible
+    // line or material opening occurs later than the optional line's opening.
+    if(enhanced&&outstanding.some(req=>req.rank<rank)) return;
+    for(const req of outstanding.filter(req=>rank==null||req.rank===rank)){
       const cap=l.capabilities.find(c=>c.product===req.product);
       const setup=cap?.transitions.find(rule=>rule.from===l.lastProduct);
-      const limit=req.rank===2?Math.min(end,req.due):end;
+      const receiptLag=enhanced?(cap?.receiptLag??0):0;
+      const limit=req.rank===2?Math.min(end,req.due-receiptLag):end;
       if(!setup||setup.scrap===null||t+cap.lead>limit||setup.scrap.some(r=>r.quantity>availableMaterial(r.id))) continue;
       const materialLimit=cap.recipe.reduce((limit,r)=>r.quantity===0?limit:
         Math.min(limit,short(availableMaterial(r.id),setup.scrap.find(m=>m.id===r.id)?.quantity??0)/r.quantity),Infinity);
-      const quantity=Math.min(req.quantity,short(limit-t,setup.hours)*cap.rate,materialLimit);
+      const maximum=Math.min(req.quantity,short(limit-t,setup.hours)*cap.rate,materialLimit);
+      const quantity=enhanced?Math.floor(maximum/cap.increment)*cap.increment:maximum;
       if(quantity<=1e-9) continue;
       const productive=Math.max(1,Math.ceil(quantity/cap.rate-1e-10));
       const until=t+Math.max(cap.lead,setup.hours+productive);
@@ -188,7 +209,8 @@ function simulate(s,forecasts){
       const lot=stock.get(req.product).productionCostPerLot;
       lotCostKnown &&= lot!=null;lotCost+=lot??0;
       const job={id:`proposal-${starts.length+1}`,product:req.product,quantity,line:l.id,from:t,until,setup:setup.hours,
-        productive,reason:['customer','approved-replenishment','forecast-preparation'][req.rank],requirement:req.id,protected:false};
+        productive,reason:['customer','approved-replenishment','forecast-preparation'][req.rank],requirement:req.id,protected:false,
+        ...enhanced&&{receiptAt:until+receiptLag}};
       starts.push(job);l.active=job;audit('simulated start',t);return;
     }
   }
@@ -196,8 +218,9 @@ function simulate(s,forecasts){
   for(let t=0;t<=s.horizon;t++){
     finishRuns(t);reveal(t);receive(t);ship(t);protectedStart(t);
     if(t===s.horizon) break;
+    if(enhanced) for(const rank of [0,1,2]) for(const l of lines) propose(l,t,rank);
     for(const l of lines){
-      propose(l,t);
+      if(!enhanced) propose(l,t);
       if(available(l,t)) l.capacity++;
       if(l.active&&!l.active.protected){
         const elapsed=t-l.active.from;
@@ -217,20 +240,23 @@ function simulate(s,forecasts){
   audit('terminal',s.horizon);
   const activeOrders=[...orders.values()].filter(o=>o.total>o.fulfilled);
   const fulfilled=o=>equal(o.shipped,o.total);
-  const dated=activeOrders.filter(o=>o.due!==null);
+  const elapsed=o=>o.due!==null&&(!enhanced||o.due<=s.horizon);
+  const dated=activeOrders.filter(elapsed);
   const orderGroups=[...new Map(activeOrders.map(o=>[o.order,activeOrders.filter(item=>item.order===o.order)])).values()];
-  const datedOrders=orderGroups.filter(items=>items.every(o=>o.due!==null));
+  const datedOrders=orderGroups.filter(items=>items.every(elapsed));
   const costsSupported=Boolean(s.policy.currency);
   const metrics={service:{lines:activeOrders.length,fulfilledLines:activeOrders.filter(fulfilled).length,orders:orderGroups.length,
     fulfilledOrders:orderGroups.filter(items=>items.every(fulfilled)).length,
     datedLines:dated.length,onTimeLines:dated.filter(o=>equal(o.onTime,o.total-o.fulfilled)).length,
     datedOrders:datedOrders.length,onTimeOrders:datedOrders.filter(items=>items.every(o=>equal(o.onTime,o.total-o.fulfilled))).length},
   products:finished.map(p=>{
-    const demand=activeOrders.filter(o=>o.product===p.id), due=demand.filter(o=>o.due!==null);
+    const demand=activeOrders.filter(o=>o.product===p.id), due=demand.filter(elapsed);
     const requested=sum(demand,o=>o.total-o.fulfilled), delivered=sum(demand,o=>o.shipped-o.fulfilled);
     return {product:p.id,unit:p.unit,requested,delivered,outstanding:short(requested,delivered),fillRate:ratio(delivered,requested),
       datedRequested:sum(due,o=>o.total-o.fulfilled),onTimeRate:ratio(sum(due,o=>o.onTime),sum(due,o=>o.total-o.fulfilled)),
       late:sum(due,o=>o.late),undatedOutstanding:sum(demand.filter(o=>o.due===null),remaining),
+      ...enhanced&&{lateOutstanding:sum(due.filter(o=>o.due<s.horizon),remaining),dueAtCloseOutstanding:sum(due.filter(o=>o.due===s.horizon),remaining),
+        notYetDueOutstanding:sum(demand.filter(o=>o.due!==null&&o.due>s.horizon),remaining)},
       backorderQuantityHours:p.backorderHours,peakBackorder:p.peakBackorder,shortageHours:p.shortageHours,
       average:p.area/s.horizon,peak:p.peak,ending:p.onHand,free:free(p),reserved:reserved(p.id),held:p.held,
       averageFree:p.freeArea/s.horizon,averageReserved:p.reservedArea/s.horizon};
@@ -247,7 +273,10 @@ function simulate(s,forecasts){
     setupCost:costsSupported&&setupCostKnown&&!capacityUnknown?setupCost:null,
     replenishmentCost:costsSupported&&lotCostKnown&&!capacityUnknown?lotCost:null,
     scrapCost:costsSupported&&scrapCostKnown&&!capacityUnknown?scrapCost:null}};
-  return {metrics,proposed:starts,outcomes};
+  return {metrics,proposed:starts,outcomes,...enhanced&&{terminal:{
+    work:lines.flatMap(l=>l.active?[{...l.active,line:l.id}]:[]),
+    protectedStarts:s.protectedJobs.filter(j=>j.from>s.horizon),receipts:s.receipts.filter(r=>r.at>s.horizon),
+    pendingProductionReceipts:pendingReceipts.filter(r=>r.at>s.horizon)}}};
 }
 
 function differences(a,b){
