@@ -167,3 +167,7 @@ The [deterministic shadow evaluation](aps-phase-3b3c-shadow-evaluation.md) verif
 ### Phase 3B.3D canonical capture gate
 
 The [canonical snapshot and comparator](aps-phase-3b3d-canonical-opening.md) verify read-only capture and agreement for bounded rules. The local QA cohort remains incomplete for genuine evaluation. Resolve custody, dispatch, lead time and active work mapping, then freeze an authorized prospective study when comparable evidence exists.
+
+### Phase 3B.3E evidence reconciliation and continuation
+
+The [forecast foundation closure](aps-phase-3b3e-evidence-reconciliation.md) preserves confirmed-only Planning and the prospective ledger. Qualification and Phase 3B.4 remain evidence and authorization gates. Consider the independent [Phase 3C warehouse capacity proposal](aps-phase-3-design.md#fl-mm-aps3-04--physical-warehouse-capacity) next. Phase 3B.3E is separate from APS Phase 3E production opportunity optimization.

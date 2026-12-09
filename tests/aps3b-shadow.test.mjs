@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {consumeForecast,freezeShadowExperiment,protectedShadowVersion} from '../src/services/aps3b-shadow-contract.mjs';
+import {consumeForecast,freezeShadowExperiment,protectedShadowVersion,reconciledShadowVersion} from '../src/services/aps3b-shadow-contract.mjs';
 import {compareShadowScenarios} from '../src/services/aps3b-shadow-simulation.mjs';
 import {readCanonicalShadowEligibility} from '../src/services/aps3b-shadow-canonical.mjs';
 import {reviewPlanningRules} from '../src/services/aps3b-shadow-parity.mjs';
+import {interpretOpeningOperations} from '../src/services/aps3b-shadow-operations.mjs';
 
 const F='11111111-1111-4111-8111-111111111111', P='22222222-2222-4222-8222-222222222222';
 const known=row=>({factory:F,knownAt:0,...row});
@@ -227,4 +228,60 @@ test('Basic Planning parity uses existing rate, duration, protected placement an
   const wrongUnit=reviewPlanningRules({...control,order:{...item,unit:'kg'}});
   assert.equal(wrongUnit.find(row=>row.rule==='duration:L1').basic,'planningMissingRate');
   assert.equal(wrongUnit.find(row=>row.rule==='duration:L1').shadow,'rejected');
+});
+
+const v3=patch=>compareShadowScenarios(freezeShadowExperiment(experiment({openingOutputs:[],
+  materials:[{...material,openingPhysical:material.onHand}],lines:[{...line,capabilities:[incrementalCap('pipe')]}],...patch}),
+{version:reconciledShadowVersion}));
+const deferred=known({id:'prior-recording',product:'pipe',unit:'m',recognition:'deferred-credit',recorded:14,accepted:8,rejected:2,
+  unfinished:3,qualityPending:1,received:3,receiptAt:1});
+
+test('remaining opening work and accepted output are recognized once without reissuing material',()=>{
+  const r=v3({products:[{...product(),onHand:3}],materials:[{...material,onHand:4,openingPhysical:10}],openingOutputs:[deferred],
+    orders:[{...order('O',20,5),fulfilled:2,reserved:3,dispatchAt:4}],protectedJobs:[known({id:'opening-work',
+      line:'L1',product:'pipe',unit:'m',from:-2,until:3,receiptAt:4,quantity:10,materials:[],openingBasis:'materials-already-issued',
+      openingExecution:{reference:'authorized-remaining',authorizedTarget:50,executableRemaining:10,
+        custody:[{...resin(6),usedOnCompletion:4}]}})]});
+  assert.deepEqual(r.forecast.outcomes.filter(row=>row.state==='production-receipt').map(row=>[row.id,row.quantity]),
+    [['prior-recording',5],['opening-work',10]]);
+  assert.deepEqual(r.forecast.terminal.openingCustody,[{item:'opening-work',material:'resin',unit:'kg',issued:6,used:4,remaining:2}]);
+  assert.deepEqual(r.forecast.metrics.production.material,[]);
+  assert.equal(r.forecast.proposed.length,0);
+  assert.equal(m(r).requested,18);assert.equal(m(r).delivered,18);assert.equal(m(r).ending,0);
+});
+
+test('unknown receipts and dispatch remain pending, and legacy acknowledgments cannot credit stock again',()=>{
+  const later={...deferred,receiptAt:null};
+  const legacy={...deferred,id:'legacy-credit',recognition:'legacy-credited',receiptAt:null};
+  const setup={products:[{...product(),onHand:8}],openingOutputs:[later,legacy],orders:[{...order('O',15,6),dispatchAt:null}]};
+  const r=v3(setup);
+  assert.equal(m(r).ending,8);assert.equal(m(r).outstanding,15);assert.equal(m(r).onTimeRate,null);
+  assert.equal(m(r).timingAssessment,'unavailable-pending-receipt');
+  assert.deepEqual(r.forecast.terminal.pendingProductionReceipts.map(row=>[row.id,row.quantity,row.at]),[['prior-recording',5,null]]);
+  assert.equal(r.forecast.proposed.length,0);
+  assert.throws(()=>v3({...setup,openingOutputs:[later,{...legacy,receiptAt:2}]}),/unreceived accepted output/);
+  assert.throws(()=>v3({...setup,receipts:[known({id:'duplicate',output:later.id,stock:'pipe',unit:'m',quantity:5,at:2})]}),/duplicate opening output/);
+  assert.throws(()=>v3({...setup,openingOutputs:[{...later,recorded:13}]}),/conserve/);
+});
+
+test('operational evidence distinguishes exact custody, release, credit, acknowledgment and dispatch',()=>{
+  const group=(rows,truncated=false)=>({rows,truncated});
+  const quality={output:'out',output_group:'finished',released:'8.125',received_net:'3.004',missing_operations:0,quality_pending:false,quality_hold:false};
+  const snapshot={executionAmounts:group([{item:'run',unit:'m',executable_remaining:'2.095'}]),execution:group([{id:'active',item_id:'run'}]),
+    transfers:group([]),recordings:group([{entry:'old',item:'run',legacy_credited:'2.125',legacy_acknowledged_at:null}]),stockDebits:group([]),
+    orderCustody:group([{issued:'9.101',consumed:'4.762',returned:'1.240',return_pending:'0.001',unit:'kg'},
+      {issued:'1.0',consumed:'1.1',returned:'0',return_pending:'0',unit:'kg'}]),receiptEvents:group([]),unfinished:group([]),
+    qualityGroups:group([quality,{...quality,output_group:'unfinished',missing_operations:1},{...quality,output_group:'pending',quality_pending:true}]),
+    dispatchRules:group([{line:'L',outstanding:'4',reserved:'2',pooled_quantity:'0',release_separately:false}])};
+  const mapped=interpretOpeningOperations(snapshot);
+  assert.equal(mapped.execution[0].restriction,'canonical-continuation-unverified');
+  assert.equal(mapped.execution[0].executableRemaining,'2.095');
+  assert.equal(mapped.custody[0].held,'3.099');assert.equal(mapped.custody[0].uncommittedHeld,'3.098');
+  assert.equal(mapped.custody[1].held,null);
+  assert.equal(mapped.output.legacy[0].restriction,'legacy-credit-never-receive-again');
+  assert.equal(mapped.output.manufactured[0].pendingFinished,'5.121');
+  assert.equal(mapped.output.manufactured[0].futureAvailableAt,null);
+  assert.equal(mapped.output.manufactured[1].pendingFinished,null);assert.equal(mapped.output.manufactured[2].pendingFinished,null);
+  assert.equal(mapped.dispatch[0].futureDispatchAt,null);
+  assert.equal(interpretOpeningOperations({...snapshot,receiptEvents:group([],true)}).output,null);
 });

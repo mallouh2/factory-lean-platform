@@ -176,3 +176,5 @@ Support FL-SF-02 and FL-SF-12 through [as-of demand and matched experimental bas
 [Phase 3B.3C](aps-phase-3b3c-shadow-evaluation.md) implements the bounded synthetic comparison for FL-SF-01, FL-SF-02, FL-SF-03 and FL-SF-12. Authoritative lead time, calibrated forecast evidence, Basic Planning parity and measured operational attribution remain gates. Forecast influence, inventory policy changes and cost or benefit automation remain deferred.
 
 [Phase 3B.3D](aps-phase-3b3d-canonical-opening.md) provides a bounded QA capture and rule-level comparator for these features. Full Basic Planning parity and genuine attributed benefits still require approved operating mappings and prospective evidence.
+
+[Phase 3B.3E](aps-phase-3b3e-evidence-reconciliation.md) completes the bounded forecast evidence foundation. Warehouse capacity can now be considered on its own physical evidence and approval path. Forecast qualification and benefit attribution remain pending.

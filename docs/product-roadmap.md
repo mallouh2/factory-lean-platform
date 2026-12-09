@@ -39,3 +39,7 @@ The [shadow comparison foundation](aps-phase-3b3c-shadow-evaluation.md) compares
 ### APS Phase 3B.3D canonical opening and comparator
 
 The [canonical opening capture](aps-phase-3b3d-canonical-opening.md) and rule-level Basic Planning comparison support one bounded local QA cohort. An authoritative operating mapping and qualified forecast remain prerequisites for genuine prospective usefulness. Operational influence remains disabled.
+
+### APS Phase 3B.3E forecast foundation closure
+
+[Opening evidence reconciliation](aps-phase-3b3e-evidence-reconciliation.md) completes the bounded technical foundation. Genuine qualification, prospective usefulness and operational activation remain pending. Phase 3C warehouse capacity can be considered independently under its own authorization.

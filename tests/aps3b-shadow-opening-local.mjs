@@ -16,12 +16,13 @@ const env=Object.fromEntries(Object.entries(process.env).filter(([key])=>!/^PG/i
 const args=['-X','-w','-qAt','-h','127.0.0.1','-p','29719','-U','quality_fixture','-d',cfg.database,
   '-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose'];
 const connect=run=>withDemandEvidenceConnection(path.join(cfg.bin,'psql.exe'),args,run,env);
+const reconcile=process.argv.includes('--reconcile');
 const scope={factory:'7e38d4d2-bbe8-497e-877b-fc8ee1166864',product:'c785063a-2e2c-4eba-a081-53beb4921d3c',authorization:'owner-local-qa-shadow-3b3d'};
 const begin=query=>query("begin isolation level repeatable read read only;set local statement_timeout='6s';set local lock_timeout='2s';");
 async function capture(overrides={}){
   return connect(async query=>{
     await begin(query);
-    const snapshot=await collectCanonicalShadowOpening(query,{...scope,...overrides});
+    const snapshot=await collectCanonicalShadowOpening(query,{...scope,reconcile,...overrides});
     await query('rollback;');
     return snapshot;
   });
@@ -31,6 +32,16 @@ const [first,second,small,other]=await Promise.all([capture(),capture(),capture(
   capture({factory:'eafff70a-0dfa-453c-96cf-cffb36aa2895'})]);
 verifyCanonicalShadowOpening(first);verifyCanonicalShadowOpening(second);
 assert.deepEqual(first.groups,second.groups);
+if(reconcile){
+  assert.deepEqual(first.operations,second.operations);
+  assert.ok(first.operations.execution.filter(row=>row.runs.length).length>=2);
+  assert.ok(first.operations.execution.every(row=>row.restriction==='canonical-continuation-unverified'));
+  assert.equal(small.operations.execution,null);
+  assert.ok(first.operations.output.legacy.every(row=>row.credited===null||row.restriction==='legacy-credit-never-receive-again'));
+  assert.ok(first.operations.output.manufactured.every(row=>row.futureAvailableAt===null));
+  assert.ok(first.groups.receiptEvents.rows.some(row=>row.finished_movement&&row.finished_credit));
+  assert.ok(first.operations.dispatch.every(row=>row.futureDispatchAt===null));
+}
 assert.equal(first.state,'incomplete');
 assert.equal(first.evidenceStatus.code,'APS1B-PIPE');
 assert.equal(first.evidenceStatus.verifiedWeeks,0);
@@ -69,9 +80,15 @@ const summary={id:first.id,secondSnapshot:second.id,evidence:first.evidence,stat
   truncation:first.truncation,forcedTruncation:small.truncation,missing:first.missing,forecast:{verifiedWeeks:first.evidenceStatus.verifiedWeeks,
     qualification:first.evidenceStatus.forecastQualified,horizon:first.evidenceStatus.replenishmentHorizon,fallback:first.evidenceStatus.fallback},
   counts:Object.fromEntries(Object.entries(first.groups).map(([name,collection])=>[name,collection.rows.length])),
-  parity:parity.rules.reduce((counts,row)=>({...counts,[row.classification]:(counts[row.classification]??0)+1}),{}),study};
+  parity:parity.rules.reduce((counts,row)=>({...counts,[row.classification]:(counts[row.classification]??0)+1}),{}),study,
+  ...reconcile&&{reconciliation:{execution:first.operations.execution.length,openRuns:first.operations.execution.filter(row=>row.runs.length).length,
+    heldCustody:first.operations.custody.filter(row=>row.held!==null).length,
+    legacyCredited:first.operations.output.legacy.filter(row=>row.credited!==null).length,
+    acceptedPending:first.operations.output.manufactured.filter(row=>row.pendingFinished!==null&&/[1-9]/.test(row.pendingFinished)).length,
+    unfinishedGroups:first.operations.output.manufactured.filter(row=>row.missing_operations>0).length,
+    datedDispatch:first.operations.dispatch.filter(row=>row.futureDispatchAt!==null).length}}};
 if(process.argv.includes('--write-evidence')){
-  const report='D:/FactoryLean/Reports/Project-Continuity/APS-3B3D-20261209';
+  const report=`D:/FactoryLean/Reports/Project-Continuity/APS-3B3${reconcile?'E':'D'}-20261209`;
   fs.writeFileSync(`${report}/opening-local-qa.json`,JSON.stringify(first,null,2)+'\n');
   fs.writeFileSync(`${report}/rule-parity-local-qa.json`,JSON.stringify(parity,null,2)+'\n');
   fs.writeFileSync(`${report}/opening-summary.json`,JSON.stringify(summary,null,2)+'\n');

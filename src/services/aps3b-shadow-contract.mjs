@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 
 export const shadowVersion = 'aps3b-shadow-1';
 export const protectedShadowVersion = 'aps3b-shadow-2';
+export const reconciledShadowVersion = 'aps3b-shadow-3';
 export const deliveryTarget = 'delivery-requirements';
 export const quantity = value => Number.isFinite(value) && value >= 0;
 export const checked = (test, reason) => { if (!test) throw new RangeError(reason); };
@@ -41,8 +42,9 @@ function freeze(value) {
 
 export function freezeShadowExperiment(input,{version=shadowVersion}={}) {
   const s=structuredClone(input);
-  checked([shadowVersion,protectedShadowVersion].includes(version),'unsupported shadow version');
-  const enhanced=version===protectedShadowVersion;
+  checked([shadowVersion,protectedShadowVersion,reconciledShadowVersion].includes(version),'unsupported shadow version');
+  const enhanced=version!==shadowVersion;
+  const reconciled=version===reconciledShadowVersion;
   checked(s.evidence==='synthetic' && s.scope?.factory && s.scope?.authorization && s.snapshot?.reference && s.policy?.version,
     'only authorized synthetic operating snapshots are supported');
   checked(typeof s.origin==='string' && Number.isFinite(Date.parse(s.origin)) && s.snapshot.asOf===s.origin &&
@@ -53,7 +55,8 @@ export function freezeShadowExperiment(input,{version=shadowVersion}={}) {
   const due=value=>enhanced&&Number.isInteger(value)&&value<0&&value>=-8760||future(value);
   const period=range=>future(range.from)&&future(range.until)&&range.from<range.until;
   const factory=s.scope.factory;
-  const collections=['products','materials','lines','orders','receipts','protectedJobs','replenishment','events','forecasts'];
+  const collections=['products','materials','lines','orders','receipts','protectedJobs','replenishment','events','forecasts',
+    ...reconciled?['openingOutputs']:[]];
   for (const name of collections) {
     const rows=s[name];
     checked(Array.isArray(rows)&&rows.length<=300,`invalid bounded ${name}`);
@@ -116,6 +119,33 @@ export function freezeShadowExperiment(input,{version=shadowVersion}={}) {
     if(enhanced) checked(future(job.receiptAt)&&job.receiptAt>=job.until,'missing physical receipt timing for protected work');
     validateMaterials(job.materials);
     checked(!s.protectedJobs.some(other=>other.id!==job.id&&other.line===job.line&&other.from<job.until&&job.from<other.until), 'overlapping protected production');
+    if(reconciled&&running){
+      const opening=job.openingExecution;
+      checked(opening?.reference&&quantity(opening.authorizedTarget)&&opening.executableRemaining===job.quantity&&
+        opening.executableRemaining<=opening.authorizedTarget,'opening continuation requires independently verified remaining work');
+      validateMaterials(opening.custody);
+      checked(opening.custody.every(row=>quantity(row.usedOnCompletion)&&row.usedOnCompletion<=row.quantity), 'invalid opening custody use');
+    }
+  }
+  if(reconciled){
+    // Opening material on hand is the unissued pool. Custody is separate from
+    // both that pool and its reservation/hold quantities.
+    for(const m of s.materials){
+      const held=s.protectedJobs.flatMap(j=>j.from<0?j.openingExecution.custody:[])
+        .filter(r=>r.id===m.id).reduce((total,r)=>total+r.quantity,0);
+      checked(quantity(m.openingPhysical)&&Math.abs(m.openingPhysical-m.onHand-held)<=1e-9*Math.max(1,m.openingPhysical),
+        'opening material accounting must separate issued custody');
+    }
+    for(const output of s.openingOutputs){
+      const {recorded,accepted,rejected,unfinished,qualityPending,received,receiptAt}=output;
+      checked(matches(output.product,output.unit)&&['legacy-credited','deferred-credit'].includes(output.recognition)&&
+        [recorded,accepted,rejected,unfinished,qualityPending,received].every(quantity)&&received<=accepted&&
+        Math.abs(recorded-accepted-rejected-unfinished-qualityPending)<=1e-9*Math.max(1,recorded), 'opening output does not conserve its recorded disposition');
+      checked(receiptAt===null||(output.recognition==='deferred-credit'&&accepted>received&&future(receiptAt)),
+        'opening receipt requires unreceived accepted output');
+      checked(!s.receipts.some(r=>r.id===output.id||r.output===output.id)&&!s.protectedJobs.some(j=>j.id===output.id),
+        'duplicate opening output or receipt');
+    }
   }
   checked(s.replenishment.every(row=>matches(row.product,row.unit)&&future(row.due)&&quantity(row.quantity)&&row.authority), 'invalid approved replenishment input');
   for(const event of s.events){
@@ -137,6 +167,6 @@ export function freezeShadowExperiment(input,{version=shadowVersion}={}) {
 }
 
 export function verifyShadowExperiment({id,...payload}) {
-  checked([shadowVersion,protectedShadowVersion].includes(payload.version)&&payload.evidence==='synthetic'&&
+  checked([shadowVersion,protectedShadowVersion,reconciledShadowVersion].includes(payload.version)&&payload.evidence==='synthetic'&&
     payload.baseline==='simplified-conventional-reference'&&digest(payload)===id,'shadow snapshot identity changed');
 }

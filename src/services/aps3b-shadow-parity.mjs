@@ -106,8 +106,14 @@ export function reviewCanonicalShadowParity(snapshot){
 export function assessProspectiveShadowStudy(opening,parity){
   verifyCanonicalShadowOpening(opening);
   if(parity.snapshot!==opening.id) throw Error('parity is for a different opening snapshot');
-  return {version:'aps3b-operational-study-v1',opening:opening.id,baseline:parity.baseline,state:'pending',
+  return {version:opening.operations?'aps3b-operational-study-v2':'aps3b-operational-study-v1',opening:opening.id,baseline:parity.baseline,state:'pending',
     required:[...opening.missing,'versionedComparatorPolicy','qualifiedForecastAndIssueReceipt','frozenOutcomePolicy','elapsedExogenousEvidence'],
     requiredBeforeIssue:['opening','scope','comparator','forecastTargetVersionAndIssue','policy','assumptions','observationCutoff','metrics','invalidation'],
+    ...opening.operations&&{foundation:{technical:['descriptiveDemand','experimentalForecasts','chronologicalEvaluation','uncertaintyScoring',
+      'qualificationContract','prospectiveForecastLedger','syntheticShadowComparison','canonicalOpening','ruleLevelParity'],
+    pending:['representativeDemand','authoritativeReplenishmentHorizon','genuineProspectiveOutcomes','genuineUncertaintyCalibration',
+      'approvedQualificationPolicy','cohortOperatingMapping','matchedStudyOutcomes','demonstratedUsefulness'],
+    technicalStatus:'implemented-and-technically-verified',experimentalStatus:'experimentally-evaluated',evidenceStatus:'pending',
+    qualification:'unqualified',activation:'disabled'}},
     evidence:'local-qa-capture',operational:false};
 }

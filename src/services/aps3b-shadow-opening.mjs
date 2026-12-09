@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {historyUuid} from './aps3b-native.mjs';
 import {readCanonicalShadowEligibility} from './aps3b-shadow-canonical.mjs';
+import {interpretOpeningOperations,readOpeningOperations} from './aps3b-shadow-operations.mjs';
 
 export const openingVersion='aps3b-canonical-opening-v1';
 const sorted=value=>Array.isArray(value)?value.map(sorted):value&&typeof value==='object'?
@@ -69,7 +70,7 @@ function projection(name,[relation,identity,fields,filter],factory,limit){
       from ${relation} t where t.factory_id='${factory}'::uuid${filter?` and ${filter}`:''} order by ${order} limit ${limit+1}) s;`;
 }
 
-export async function collectCanonicalShadowOpening(query,{factory,product,horizonHours=168,limit=300,authorization}) {
+export async function collectCanonicalShadowOpening(query,{factory,product,horizonHours=168,limit=300,authorization,reconcile=false}) {
   if(!historyUuid.test(factory)||!historyUuid.test(product)||authorization!=='owner-local-qa-shadow-3b3d'||
     !Number.isInteger(horizonHours)||horizonHours<1||horizonHours>336||!Number.isInteger(limit)||limit<1||limit>300)
     throw new TypeError('invalid authorized opening scope');
@@ -111,6 +112,7 @@ export async function collectCanonicalShadowOpening(query,{factory,product,horiz
     from public.finished_goods_balances b where b.factory_id='${factory}'::uuid order by b.product_id,b.unit limit ${limit+1}) s;`);
   if(!Array.isArray(stock)) throw Error('finished stock collection unavailable');
   groups.finishedPosition={source:'public.finished_goods_balances',truncated:stock.length>limit,rows:stock.slice(0,limit)};
+  if(reconcile) Object.assign(groups,await readOpeningOperations(query,factory,limit));
   const [evidence]=await query(`select jsonb_build_object('descriptive',(select jsonb_build_object('revision',revision::text,'sourceDigest',source_digest,
     'capturedAt',captured_at,'state',analysis->>'state','imports',analysis->'imports') from private.aps_demand_analysis_versions
     where (factory_id,product_id)=('${factory}','${product}') order by revision desc limit 1),
@@ -130,7 +132,8 @@ export async function collectCanonicalShadowOpening(query,{factory,product,horiz
   const content={version:openingVersion,evidence:'canonical-local-qa-opening',state:'incomplete',scope:{factory,product,authorization,dependencies:'bounded-factory'},
     opening:{transactionStarted:start.transactionStart,visibility:start.visibility,firstStatement:start.firstStatement,
       firstSample:start.firstSample,collectionEnded:end.sample,knownAt:'first-statement-mvcc-visibility',historical:false},
-    site,horizonHours,limit,groups,evidenceStatus:{...forecastStatus,legacyTransactionStart,...evidence},truncation,missing,operational:false};
+    site,horizonHours,limit,groups,evidenceStatus:{...forecastStatus,legacyTransactionStart,...evidence},truncation,missing,
+    ...reconcile&&{operations:interpretOpeningOperations(groups)},operational:false};
   return immutable({...content,id:digest(content)});
 }
 
