@@ -42,4 +42,8 @@ The [canonical opening capture](aps-phase-3b3d-canonical-opening.md) and rule-le
 
 ### APS Phase 3B.3E forecast foundation closure
 
-[Opening evidence reconciliation](aps-phase-3b3e-evidence-reconciliation.md) completes the bounded technical foundation. Genuine qualification, prospective usefulness and operational activation remain pending. Phase 3C warehouse capacity can be considered independently under its own authorization.
+[Opening evidence reconciliation](aps-phase-3b3e-evidence-reconciliation.md) completes the bounded forecasting foundation. Genuine qualification, prospective usefulness and operational activation remain pending.
+
+### APS Phase 3C.1 Warehouse physical capacity
+
+[Phase 3C.1](aps-phase-3c1-warehouse-capacity.md) implements a read-only physical occupancy model and a guarded Warehouse diagnostic. Controlled acceptance passed. The canonical candidate still lacks measurable zone capacity, an opening reconciliation and verified movement timing. Collect one measured zone and authorized D6 evidence before integrating a Planning advisory. Phase 3C proceeds independently of forecast qualification.

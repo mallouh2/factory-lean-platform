@@ -170,4 +170,8 @@ The [canonical snapshot and comparator](aps-phase-3b3d-canonical-opening.md) ver
 
 ### Phase 3B.3E evidence reconciliation and continuation
 
-The [forecast foundation closure](aps-phase-3b3e-evidence-reconciliation.md) preserves confirmed-only Planning and the prospective ledger. Qualification and Phase 3B.4 remain evidence and authorization gates. Consider the independent [Phase 3C warehouse capacity proposal](aps-phase-3-design.md#fl-mm-aps3-04--physical-warehouse-capacity) next. Phase 3B.3E is separate from APS Phase 3E production opportunity optimization.
+The [forecast foundation closure](aps-phase-3b3e-evidence-reconciliation.md) preserves confirmed-only Planning and the prospective ledger. Qualification and Phase 3B.4 remain evidence and authorization gates. Phase 3B.3E is separate from APS Phase 3E production opportunity optimization.
+
+### Phase 3C.1 Warehouse capacity foundation
+
+[Phase 3C.1](aps-phase-3c1-warehouse-capacity.md) implements versioned physical inputs, event-time peaks and a guarded read-only baseline. Synthetic calculations and canonical readiness checks passed. Basic Planning retains its confirmed-demand rules. The next slice requires one measured and reconciled zone and verified physical arrivals and departures. Keep capacity advisory until D6a, D6b and the physical portion of D6d have separate approval.
