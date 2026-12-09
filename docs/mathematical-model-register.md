@@ -85,3 +85,9 @@ The owner approved the [initial pilot engineering policy](aps-phase-1c-qualifica
 - Record implementation status, the approving actor and scope, human review and fallback, calibration measures, version changes and remaining limitations. Keep previous versions and their evidence links available.
 
 Model maturity and implementation status must be recorded independently. An implemented or software-tested model may still need mathematical verification or operational validation.
+
+## FL-MM-APS3-01 · Phase 3B.3A experimental model version
+
+[Weekly as-of inputs and matched chronological evaluation](aps-phase-3b-forecasting-design.md#phase-3b3a-experimental-forecasting-foundation) define target grain, source and revision identity, eligible periods, outcome maturation, mean/naive/zero benchmarks, moving average, SES, Croston, SBA, TSB, and scale-aware and cumulative error. Independent hand cases and a controlled multi-step holdout have passed. REF-DEM-001–005 apply. This foundation is experimental. Private worker persistence is installed and verified locally. No plant cohort or forecasting policy is qualified.
+
+[MAE and forecast functionals](aps-phase-3b-forecasting-design.md#mae-expected-demand-and-the-zero-benchmark) records the absolute-loss median and squared-loss mean distinction, the zero benchmark’s observed leadership, and the planned lead-time cumulative and operational-outcome evaluation.

@@ -9,6 +9,7 @@ import {databaseGuard,quote,verifyDatabase} from '../tests/production-recording-
 import {withDemandEvidenceConnection} from '../tests/production-recording-full-app/demand-evidence-connection.mjs';
 import {readDemandEvidence,readNativeDemandCoverage} from '../src/services/aps3b-analysis-evidence.mjs';
 import {describeDemand,describeRecordedDemand} from '../src/services/aps3b-descriptive.mjs';
+import {evaluateForecastRevision} from '../src/services/aps3b-forecast-worker.mjs';
 import {processChangeoverJobs} from '../src/utils/changeover-worker.mjs';
 import {evaluateFrozenRestart} from '../src/utils/changeover-qualification.mjs';
 
@@ -58,6 +59,9 @@ const demandCommand=async expression=>JSON.parse(await sql(`begin;${guard}set lo
   set local lock_timeout='2s';select coalesce(to_jsonb(${expression}),'null'::jsonb);commit;`));
 const demandAvailable=await demandCommand("to_regprocedure('private.aps_demand_analysis_claim()') is not null");
 const nativeCoverageAvailable=demandAvailable&&await demandCommand("to_regclass('private.aps_demand_coverage_decisions') is not null");
+const forecastAvailable=nativeCoverageAvailable&&await demandCommand("to_regprocedure('private.aps_demand_forecast_claim()') is not null");
+const forecastBootstrapBatch=8;
+let forecastBootstrapPending=forecastAvailable;
 
 async function runDemandAnalysis(){
   const job=await demandCommand('private.aps_demand_analysis_claim()');
@@ -98,6 +102,52 @@ async function runDemandAnalysis(){
   return 1;
 }
 
+async function runDemandForecast(){
+  if(forecastBootstrapPending){
+    // Seed only current, already published descriptive revisions. The trigger
+    // handles later revisions. An interrupted startup can retry this batch.
+    const seeded=Number(await sql(`begin;${guard}set local statement_timeout='10s';set local lock_timeout='2s';
+      with inserted as (
+        insert into private.aps_demand_forecast_evaluations(factory_id,product_id,revision)
+        select w.factory_id,w.product_id,w.revision from private.aps_demand_analysis_work w
+        join private.aps_demand_analysis_versions v using(factory_id,product_id,revision)
+        where v.captured_at>=w.evidence_changed_at and not exists(
+          select from private.aps_demand_forecast_evaluations e
+          where (e.factory_id,e.product_id,e.revision,e.evaluator)=
+            (w.factory_id,w.product_id,w.revision,'matched-rolling-origin-v1'))
+        order by (v.analysis#>>'{coverage,verified}')::integer nulls first,w.factory_id,w.product_id
+        limit ${forecastBootstrapBatch} on conflict do nothing returning 1
+      ) select count(*) from inserted;commit;`));
+    forecastBootstrapPending=seeded===forecastBootstrapBatch;
+  }
+  const job=await demandCommand('private.aps_demand_forecast_claim()');
+  if(!job)return 0;
+  const lease=quote(job.lease);
+  let result;
+  try {
+    result=await withDemandEvidenceConnection(binary,pgArgs,async query=>{
+      await query(`begin isolation level repeatable read read only;${guard}
+        set local statement_timeout='10s';set local lock_timeout='2s';set local timezone='UTC';`);
+      const deadline=performance.now()+30_000;
+      const evaluation=await evaluateForecastRevision(statement=>{
+        if(performance.now()>=deadline)throw Error('Forecast evaluation time budget exhausted');
+        return query(statement);
+      },job);
+      await query('rollback;');
+      return evaluation;
+    },env);
+  } catch (error) {
+    await demandCommand(`private.aps_demand_forecast_finish(${lease},null)`);
+    console.warn(`APS demand forecast evaluation deferred (${error.code??'evaluation'})`);
+    return 0;
+  }
+  if(Buffer.byteLength(JSON.stringify(result))>500*1024)
+    result={version:result.version,qualified:false,operational:false,sourceRevision:result.sourceRevision,
+      sourceDigest:result.sourceDigest,reason:'forecastResultLimit'};
+  const status=await demandCommand(`private.aps_demand_forecast_finish(${lease},${value(result)})`);
+  return status==='stored'?1:0;
+}
+
 async function run() {
   const changeover=await processChangeoverJobs({
     claim:()=>rpc(`public.aps_changeover_claim_jobs(${restartAvailable?2:4})`),
@@ -120,11 +170,12 @@ async function run() {
         ${quote(job.request_id)},${value(evaluation)})`):undefined,
     finish:(lease,result,retry)=>rpc(`public.aps_restart_finish_learning_job(${quote(lease)},${value(result)},${retry})`),
   }):0;
-  return changeover+restart+(demandAvailable&&!stopped?await runDemandAnalysis():0);
+  const demand=demandAvailable&&!stopped?await runDemandAnalysis():0;
+  return changeover+restart+demand+(forecastAvailable&&!stopped?await runDemandForecast():0);
 }
 if(!process.argv.includes('--watch')) console.log(`APS learning processed ${await run()} queued contexts.`);
 else {
-  console.log(`Canonical APS learning worker ready. Claims are bounded to ${demandAvailable?5:4} jobs.`);
+  console.log(`Canonical APS learning worker ready. Claims are bounded to ${4+Number(demandAvailable)+Number(forecastAvailable)} jobs.`);
   let idle=2000;
   while(!stopped) {
     try {
