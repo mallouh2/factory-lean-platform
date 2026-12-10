@@ -1,5 +1,7 @@
 # APS Phase 3 independent reference calculations
 
+The [Phase 3D.1 controlled acceptance](aps-phase-3d1-capital.md#controlled-acceptance) checks R08–R11 with the exact valuation evaluator. [CF01–CF06](aps-phase-3d-financial-architecture.md#independent-future-liquidity-cases) are independently calculated specifications for later liquidity and budget work.
+
 3 December 2026 · Synthetic design verification. The fixtures use exact integer quantities, exact integer cents and a simple enumeration in isolation from the application. They establish expected results for the proposed rules. They provide no estimates of actual demand, plant readiness, solver throughput, financial benefit or live data coverage.
 
 | Case | Inputs and independently expected result |

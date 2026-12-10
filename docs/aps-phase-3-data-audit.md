@@ -1,5 +1,9 @@
 # APS Phase 3 existing functionality and data readiness
 
+## Phase 3D.1 canonical valuation audit · 10 December 2026
+
+The read-only whole-factory diagnostic found active raw, Production Stock, BOM, recording, WIP, manufactured output, receipt and dispatch evidence. The scoped fixture has no legacy cost estimates, formal purchasing or receipt rows, or current requisitions. Base currency, dated FX, ownership recognition, approved cost evidence and finance-specific access remain unresolved. Current and future capital cannot be certified by a product cohort or a physical movement alone. Legacy cost table reads use general factory view permission and need review before populating confidential values. [Verified source counts, limitations and controls](aps-phase-3d1-capital.md#canonical-evidence-audit--10-december-2026)
+
 ## Phase 3B demand history audit
 
 3 December 2026, Asia/Qatar. Guarded repeatable-read PostgreSQL snapshot after the verified Phase 3A checkpoint. The cluster guard verified loopback PostgreSQL 29719, database and data directory, exact cluster identity and read-only transaction. The audit used only aggregate counts and the controlled demonstration. No hosted or actual plant history was reviewed.

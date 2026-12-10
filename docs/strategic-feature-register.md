@@ -159,6 +159,10 @@ Benefit reporting needs comparable baseline performance, expected and realized i
 - **Reuse and prerequisites.** APS line/calendar capability, Maintenance availability and FL-SF-13. Needs resource calendars, eligibility, compatibility, safety and concurrency constraints. Candidate extension after the APS 2 baseline and validated workforce/tooling data.
 - **Acceptance and gate.** Verify no simultaneous overbooking and explain blocked schedules. Approve authoritative data owners and which restrictions are hard, soft or outside the trial.
 
+### FL-SF-19 — Financial & Working Capital Optimization
+
+**Owner-approved scope · 10 December 2026.** Evaluate inventory capital, unrestricted liquidity and Purchasing budget and affordability as distinct constraints beside physical Warehouse capacity. Accounts receivable, payable and net working capital retain separate measures. [3D.1 valuation](aps-phase-3d1-capital.md) is a controlled, read-only foundation. 3D.2–3D.6 cover configuration, liquidity, financial evidence, budget and integrated advisory in the [approved sequence](aps-phase-3d-financial-architecture.md#development-sequence). Accounting authority, confidential access, D6 and activation are outstanding decisions.
+
 ## H. Industrial connectivity
 
 ### FL-SF-18 — IIoT and Machine Connectivity

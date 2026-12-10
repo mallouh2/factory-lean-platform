@@ -50,4 +50,8 @@ The [canonical opening capture](aps-phase-3b3d-canonical-opening.md) and rule-le
 
 [Phase 3C.2](aps-phase-3c2-warehouse-capacity-evidence.md) passed installed acceptance for versioned Warehouse settings, opening reconciliation and source-linked attribution in a separate demo scope. The canonical Warehouse remains unconfigured.
 
-[Phase 3C.3](aps-phase-3c3-warehouse-advisory.md) completes the bounded Warehouse foundation with a read-only candidate advisory, matched event-time comparison and explicit evidence gates. Plant evidence and enforcement remain pending. Independent Phase 3D valuation is the proposed next slice.
+[Phase 3C.3](aps-phase-3c3-warehouse-advisory.md) completes the bounded Warehouse foundation with a read-only candidate advisory, matched event-time comparison and explicit evidence gates. Plant evidence and enforcement remain pending.
+
+### APS Phase 3D Financial & Working Capital Optimization
+
+The [approved six-slice sequence](aps-phase-3d-financial-architecture.md#development-sequence) expands operational decisions to inventory capital, liquidity and Purchasing affordability alongside physical capacity. [Phase 3D.1](aps-phase-3d1-capital.md) delivers exact read-only inventory valuation and controlled advisory comparison. Approved cost, ownership, FX and ceiling evidence and financial confidentiality are prerequisites for a 3D.2 implementation. Phase 3E and the evidence-gated Phase 3B.4 retain their scope.
