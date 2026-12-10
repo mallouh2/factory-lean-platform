@@ -13,6 +13,7 @@ import {createLossEstimateHandler} from '../../supabase/functions/save-productio
 import {createChangeoverEstimateHandler} from '../../supabase/functions/aps-changeover-estimate/handler.mjs';
 import {shadowScope,shadowCapture} from '../../src/services/aps2-local-read.mjs';
 import {demandCoverageScope,demandCoverageSelect,reconcileDemandCoverage} from '../../src/services/aps3a-coverage.mjs';
+import {reviewWarehouseCandidateSnapshot,warehouseAdvisoryScope} from '../../src/services/aps3c-advisory.mjs';
 import {historyBrowse,historyScope,nativeHistorySql} from '../../src/services/aps3b-native.mjs';
 import {demandEvidenceScope,readDemandEvidence} from '../../src/services/aps3b-analysis-evidence.mjs';
 import {withDemandEvidenceConnection} from './demand-evidence-connection.mjs';
@@ -193,6 +194,48 @@ const server=createServer(async(req,res)=>{try{
       ${installed?`|| public.aps_demand_import_read(${factory},${at},${source},null)`:"|| '{\"batches\":[],\"imported\":[],\"importKeys\":[]}'::jsonb"};
     rollback;`);
   return json(JSON.parse(capture));
+ }
+ if(url.pathname==='/rest/v1/rpc/aps_phase3c_warehouse_advisory'&&req.method==='POST'){
+  if(process.env.APP_ENV!=='development'||config.applicationPort!==29721||config.databasePort!==29719)
+   return json({code:'42501',message:'Canonical Warehouse advisory scope required'},403);
+  const scope=warehouseAdvisoryScope(args);
+  const [f,w,item,line]=[scope.factory,scope.warehouse,scope.item,scope.line].map(v=>quote(v)+'::uuid');
+  const captured=await sql(`begin isolation level repeatable read read only;
+    ${databaseGuard(config)}set local statement_timeout='8s';set local lock_timeout='2s';set local timezone='UTC';
+    do $capacity$begin
+      if (pg_control_system()).system_identifier::text<>'7705305281178211340' then
+        raise exception 'Canonical Warehouse advisory cluster required' using errcode='42501';
+      end if;
+      perform set_config('request.jwt.claim.sub',${quote(identity.account.id)},true);
+      perform private.require_permission(${f},'factory','view');
+      perform private.require_permission(${f},'orders','view');
+      perform private.require_permission(${f},'warehouse','view');
+    end$capacity$;
+    with candidate as (
+      select o.id,o.code,o.xmin::text as revision,o.product_id as product,o.request_id as requirement,
+        o.status,o.unit,trim_scale(o.remaining_quantity)::text as quantity,o.line_id as approved_line,o.actual_start,
+        o.start_time as approved_start,o.expected_finish as approved_finish,o.planning_locked_at,
+        (select max(r.revision_no) from public.production_plan_revisions r where (r.factory_id,r.item_id)=(o.factory_id,o.id)) as plan_revision
+      from public.production_orders o join public.products p on (p.factory_id,p.id)=(o.factory_id,o.product_id)
+      where o.factory_id=${f} and o.id=${item} and o.status in ('planned','active') and p.stage='finished' and p.stock_unit=o.unit
+    ), resource as (
+      select id,name,name_ar from public.factory_warehouses where factory_id=${f} and id=${w} and active and storage_class='FINISHED'
+    ), protected as (
+      select id,line_id,start_time,expected_finish,planning_locked_at,status,xmin::text as revision
+      from public.production_orders where factory_id=${f} and id<>${item} and
+        (status='active' or (status='planned' and start_time is not null and start_time<=${quote(scope.proposal.finish)}::timestamptz))
+      order by id limit 101
+    )
+    select jsonb_build_object('candidate',(select to_jsonb(candidate) from candidate),
+      'warehouse',(select to_jsonb(resource) from resource),
+      'line',exists(select from public.production_lines where factory_id=${f} and id=${line} and not archived),
+      'protectedPlan',coalesce((select jsonb_agg(to_jsonb(protected) order by id) from protected),'[]'),
+      'capacity',(case when exists(select from resource) and exists(select from candidate)
+        then public.aps_capacity_read(${f},${w}) || jsonb_build_object('future',exists(select from private.aps_capacity_revisions r
+          where r.factory_id=${f} and r.warehouse_id=${w} and r.state='approved' and r.effective_at>statement_timestamp()
+          and r.effective_at<=${quote(scope.proposal.finish)}::timestamptz)) end));
+    rollback;`);
+  return json(reviewWarehouseCandidateSnapshot(JSON.parse(captured),scope));
  }
  if(url.pathname==='/rest/v1/rpc/aps_phase3a_demand_coverage'&&req.method==='POST'){
   if(process.env.APP_ENV!=='development'||config.applicationPort!==29721||config.databasePort!==29719)

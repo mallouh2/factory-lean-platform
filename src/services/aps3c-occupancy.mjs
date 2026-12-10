@@ -121,11 +121,12 @@ function summarize(c,frames,failure,skipped,study){
   const series=frames.map(frame=>({...frame.measurements.find(m=>m.constraint===c.id),at:frame.at,event:frame.event}));
   const opening=series[0],last=series.at(-1);
   const excess=row=>row.limit===null?0n:max(0n,row.subtotal-row.limit);
-  let duration=0,maximum=0n,peak=opening,highestRatio=null;
+  let duration=0,maximum=0n,peak=opening,highestRatio=null,minHeadroom=null;
   const breach=series.find(r=>excess(r)>0n);
   for(const [index,row] of series.entries()){
     if(row.subtotal>peak.subtotal) peak=row;
     maximum=max(maximum,excess(row));
+    if(row.limit!==null&&(minHeadroom===null||row.limit-row.subtotal<minHeadroom)) minHeadroom=row.limit-row.subtotal;
     if(row.limit!==null&&(!highestRatio||row.limit===0n&&row.subtotal>0n||
       highestRatio.limit!==0n&&row.limit!==0n&&row.subtotal*highestRatio.limit>highestRatio.subtotal*row.limit)) highestRatio=row;
     if(excess(row)>0n&&series[index+1]) duration+=Date.parse(series[index+1].at)-Date.parse(row.at);
@@ -137,7 +138,8 @@ function summarize(c,frames,failure,skipped,study){
     ending:last.at===study.until?formatFrame(last):null,firstBreach:breach?formatFrame(breach):null,
     maxExceedance:series.some(r=>r.limit!==null)?exactOccupancy(maximum):null,durationAboveMs:complete?duration:null,
     knownHeadroom:last.limit!==null?exactOccupancy(last.limit-last.subtotal):null,
-    remainingCapacity:complete?exactOccupancy(last.limit-last.subtotal):null,highestRatio};
+    remainingCapacity:complete?exactOccupancy(last.limit-last.subtotal):null,
+    minimumHeadroom:complete&&minHeadroom!==null?exactOccupancy(minHeadroom):null,highestRatio};
 }
 
 function formatFrame(row){return {at:row.at,event:row.event,occupancy:exactOccupancy(row.subtotal),
@@ -224,4 +226,17 @@ function increaseExceedance(candidate,baseline,id){
     if(current.limit!==null&&max(0n,current.subtotal-current.limit)>peak) return true;
   }
   return false;
+}
+
+export function compareCapacityExceedance(study, baselineMovements) {
+  verifyCapacityStudy(study);
+  const baseline=evaluateTimeline(study,'upper',baselineMovements);
+  const candidate=evaluateTimeline(study,'upper',study.movements);
+  if(!baseline.complete||!candidate.complete) return null;
+  return study.constraints.filter(c=>c.mandatory).map(c=>{
+    const past=baseline.measurements.find(m=>m.id===c.id);
+    const proposed=candidate.measurements.find(m=>m.id===c.id);
+    return {id:c.id, baselineBreach:Boolean(past.firstBreach), candidateBreach:Boolean(proposed.firstBreach),
+      worsens:increaseExceedance(candidate,baseline,c.id)};
+  });
 }

@@ -30,6 +30,7 @@ import { useOperationalPlanningBoard } from './useOperationalPlanningBoard';
 import ChangeoverAdvisory,{PlanningChangeoverAdvice} from './ChangeoverAdvisory';
 import PlanningAdvisory from './PlanningAdvisory';
 import DemandCoverage from './DemandCoverage';
+import WarehouseCapacityAdvisory from './WarehouseCapacityAdvisory';
 import {
   capableCenters, capableLines, deadlineStatus, durationMs, finishAfterWorkingMs, firstAvailable, freeGaps, lineCapacity,
   isScheduled, panViewStart, workingCalendar, workingSegments, wheelViewStart,
@@ -55,6 +56,7 @@ const reasonCodes = ["priority_change", "customer_request", "machine_unavailable
 export default function ProductionPlanning({ snapshot: s, t, lang, can, command:sendCommand, refreshSnapshot, initialItemId,onOutputRelated,onMaintenanceRepairOpen }:
   FeatureProps & { initialItemId?: string | null }) {
   const [editingId, setEditingId] = useState<string | null>(initialItemId || null);
+  const warehouseReviewLink = useRef<string|null>(null);
   const [lineId, setLineId] = useState("");
   const [start, setStart] = useState("");
   const [busy, setBusy] = useState(false);
@@ -485,6 +487,16 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
     setStart(Number.isFinite(initial) ? formatLocalInput(new Date(initial).toISOString(), zone, true) : "");
     setError("");
   }
+
+  useEffect(()=>{
+    if (warehouseReviewLink.current || !can('orders','view') || !can('warehouse','view')) return;
+    const item=new URLSearchParams(window.location.search).get('capacityItem');
+    const order=item&&orders.find(row=>String(row.id)===item&&row.status==='planned');
+    if (order) {
+      warehouseReviewLink.current=String(order.id);
+      openEditor(order);
+    }
+  },[orders,s.factory?.id]);
   function askReason(pending: PendingReason) {
     setReasonCode(""); setReasonNote(""); setPendingReason(pending); setError("");
   }
@@ -1234,6 +1246,11 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
            const check:any=proposeSchedule(editing,line,Date.parse(candidate.start),orders,centers,capabilities,Date.now(),calendar,zone,maintenance);
            return check.error||(check.start!==Date.parse(candidate.start)||check.finish!==Date.parse(candidate.finish)?'planningAvailabilityChanged':!sourceCovers(line,check.start,check.finish)?'mpBoardOutside':null);
           }} checking={maintenanceRead.loading||completionRead.loading} needsTimelineCheck={candidate=>Date.parse(candidate.start)<rangeStart||Date.parse(candidate.finish)>rangeEnd} onInspect={candidate=>{setZoomIndex(3);setViewStart(Date.parse(localDateTimeToUtc(formatLocalInput(candidate.start,zone).slice(0,10)+'T00:00',zone)));}} onChoose={candidate=>{setLineId(candidate.line);setStart(formatLocalInput(candidate.start,zone,true));setError('');}} />}
+        {s.factory?.id&&can('orders','view')&&can('warehouse','view')&&<WarehouseCapacityAdvisory
+          key={String(editing.id)} snapshot={s} t={t} lang={lang} timezone={zone} item={String(editing.id)}
+          initialOpen={warehouseReviewLink.current===String(editing.id)} line={lineId}
+          start={proposal&&!proposal.error?new Date(proposal.start).toISOString():''}
+          finish={proposal&&!proposal.error?new Date(proposal.finish).toISOString():''}/>}
         {suggestedGaps.length > 0 && <div className="planning-gap-choices">
           <strong>{t("planningEarliestAvailable")}</strong>
           {suggestedGaps.map((gap: { start: number; finish: number; slot: { start: number } }) =>

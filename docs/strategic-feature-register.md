@@ -18,6 +18,8 @@ The 3 December 2026 [design](aps-phase-3-design.md) records proposed dependencie
 
 The [Phase 3B design review](aps-phase-3b-forecasting-design.md) specifies cohort qualification and shadow outcomes for FL-SF-02, input and coverage confidence for FL-SF-12, and validated same-input scenarios for FL-SF-01 and FL-SF-03. These dependencies remain proposed. The local fixture withholds forecasting. The [installed Phase 3B.1 foundation](aps-phase-3b1-history-foundation.md) establishes source and approval controls for this design. Isolated synthetic verification and genuine plant qualification remain distinct.
 
+The [Phase 3C Warehouse advisory](aps-phase-3c3-warehouse-advisory.md) supplies a bounded matched physical-capacity comparison for future FL-SF-01 and FL-SF-03 work. Canonical measurements, complete movement coverage and independently verified Planning feasibility remain gates for plant use. The controlled comparisons establish neither realized operating benefits nor financial value.
+
 ### Future Phase 3E dependency · Recovery-aware demand coverage
 
 [Phase 3E recovery requirements](aps-phase-3-design.md#phase-3e--recovery-aware-demand-coverage) extend FL-SF-01 with same-input recovery versus replacement options, FL-SF-02 and FL-SF-03 with verified release and due-date feasibility, FL-SF-08 and FL-SF-11 with approved rework and lot lineage, and FL-SF-12 and FL-SF-16 with supply certainty and dated material checks. Compare eligible finished stock, existing incoming supply, feasible unfinished completion, Quality-approved rework and replacement subject to service, costs, space and capital. Each link is a future dependency within the existing feature scope.

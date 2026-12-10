@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import type {FeatureProps} from './types';
 import {Field} from '@/components/ui';
 export type WarehouseDefinition={id:string;name:string;name_ar:string;storage_class:string;active:boolean;revision:number;used:boolean};
-export function useWarehouses(props:FeatureProps){
+export function useWarehouses(props:Pick<FeatureProps,'snapshot'>){
  const factory=String(props.snapshot.factory?.id||''),[read,setRead]=useState<{factory:string;rows:WarehouseDefinition[];can_manage:boolean}|null>(null),[error,setError]=useState(false),[revision,setRevision]=useState(0);
  useEffect(()=>{const a=new AbortController();fetch('/api/warehouses?'+new URLSearchParams({factory}),{cache:'no-store',signal:a.signal}).then(async r=>{if(!r.ok)throw Error();const d=await r.json();if(!Array.isArray(d.rows))throw Error();if(!a.signal.aborted){setRead({factory,...d});setError(false);}}).catch(e=>{if(e.name!=='AbortError'){setError(true);setRead(null);}});return()=>a.abort();},[factory,props.snapshot.fetchedAt,revision]);
  return {rows:read?.factory===factory?read.rows:[],ready:read?.factory===factory&&!error,error,canManage:read?.factory===factory&&read.can_manage===true,refresh:()=>setRevision(v=>v+1)};

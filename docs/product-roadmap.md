@@ -48,4 +48,6 @@ The [canonical opening capture](aps-phase-3b3d-canonical-opening.md) and rule-le
 
 [Phase 3C.1](aps-phase-3c1-warehouse-capacity.md) implements a read-only physical occupancy model and a guarded Warehouse diagnostic. Controlled acceptance passed. The canonical candidate still lacks measurable zone capacity, an opening reconciliation and verified movement timing. Collect one measured zone and authorized D6 evidence before integrating a Planning advisory. Phase 3C proceeds independently of forecast qualification.
 
-[Phase 3C.2](aps-phase-3c2-warehouse-capacity-evidence.md) passed installed acceptance for versioned Warehouse settings, opening reconciliation and source-linked attribution in a separate demo scope. The canonical Warehouse remains unconfigured. The proposed next slice is a bounded capacity advisory for one Planning candidate, subject to separate authorization.
+[Phase 3C.2](aps-phase-3c2-warehouse-capacity-evidence.md) passed installed acceptance for versioned Warehouse settings, opening reconciliation and source-linked attribution in a separate demo scope. The canonical Warehouse remains unconfigured.
+
+[Phase 3C.3](aps-phase-3c3-warehouse-advisory.md) completes the bounded Warehouse foundation with a read-only candidate advisory, matched event-time comparison and explicit evidence gates. Plant evidence and enforcement remain pending. Independent Phase 3D valuation is the proposed next slice.
