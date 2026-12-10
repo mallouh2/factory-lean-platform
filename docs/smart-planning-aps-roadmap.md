@@ -175,3 +175,5 @@ The [forecast foundation closure](aps-phase-3b3e-evidence-reconciliation.md) pre
 ### Phase 3C.1 Warehouse capacity foundation
 
 [Phase 3C.1](aps-phase-3c1-warehouse-capacity.md) implements versioned physical inputs, event-time peaks and a guarded read-only baseline. Synthetic calculations and canonical readiness checks passed. Basic Planning retains its confirmed-demand rules. The next slice requires one measured and reconciled zone and verified physical arrivals and departures. Keep capacity advisory until D6a, D6b and the physical portion of D6d have separate approval.
+
+[Phase 3C.2](aps-phase-3c2-warehouse-capacity-evidence.md) passed installed acceptance for versioned Warehouse settings, opening reconciliation and source-linked attribution in a separate demo scope. The canonical Warehouse remains unconfigured. The proposed next slice is a bounded capacity advisory for one Planning candidate, subject to separate authorization.

@@ -8,6 +8,7 @@ import { Field, localName } from '@/components/ui';
 import {WarehouseDialog as Dialog,WarehousePicker} from './WarehouseUi';
 import './warehouse-v1.css';
 import WarehouseDefinitions from './WarehouseDefinitions';
+import WarehouseCapacity from './WarehouseCapacity';
 import ProductIdentity from '@/components/ProductIdentity';
 import WarehouseReceiving, { type MaterialStock } from './WarehouseReceiving';
 import WarehouseInventory, { type InventoryRow } from './WarehouseInventory';
@@ -39,6 +40,9 @@ export default function Warehouse(props: FeatureProps & {initialWorkspace?:'inve
   useEffect(()=>{if(workspace==='requests')setRequestsVisited(true);},[workspace]);
   const operationsId = useId();
   useEffect(()=>{if(props.initialWorkspace)setWorkspace(props.initialWorkspace);},[props.initialWorkspace]);
+  useEffect(()=>{
+    if (can('warehouse','view') && new URLSearchParams(window.location.search).get('capacity')==='1') setDialog('capacity');
+  },[s.factory?.id]); // Resolve the review link when Warehouse opens.
   function workspaceKey(event:React.KeyboardEvent<HTMLButtonElement>){if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const next=event.key==='Home'?'inventory':event.key==='End'?'requests':workspace==='inventory'?'requests':'inventory';setWorkspace(next);event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role=tab]')[next==='inventory'?0:1]?.focus();}
   const refresh = () => { read.refresh(); setRevision(v=>v+1); };
   const configure = (row:InventoryRow) => {
@@ -64,7 +68,8 @@ export default function Warehouse(props: FeatureProps & {initialWorkspace?:'inve
       {read.loading && <p role="status">{t('loading')}</p>}
 
       <WarehouseReceiving onLanguageChange={props.onLanguageChange} snapshot={s} t={t} lang={lang} command={command} can={can} materials={read.data?.materials || []} refresh={refresh} showMaterials={false} receiveRow={receiveRow} compactActions
-       administrationAction={can('settings','edit')&&<button type="button" onClick={()=>setDialog('warehouses')}><strong>{lang==='ar'?'إدارة المستودعات':'Manage Warehouses'}</strong><small>{lang==='ar'?'تعريف المستودعات وأنواع التخزين':'Warehouse definitions and storage categories'}</small></button>}
+       administrationAction={can('settings','edit')?<button type="button" onClick={()=>setDialog('warehouses')}><strong>{lang==='ar'?'إدارة المستودعات':'Manage Warehouses'}</strong><small>{lang==='ar'?'تعريف المستودعات وأنواع التخزين':'Warehouse definitions and storage categories'}</small></button>:
+         can('warehouse','view')&&<button type="button" onClick={()=>setDialog('capacity')}><strong>{lang==='ar'?'سعة المستودع':'Warehouse Capacity'}</strong></button>}
        settingsAction={can('warehouse','edit')&&<button onClick={()=>{setDialog('configure');setNotice('');}}>{t('warehouseStockSettings')}</button>}>
       {inventoryType==='wip'?<><label className="warehouse-type-filter">{lang==='ar'?'نوع المخزون':'Inventory type'}<select value={inventoryType} onChange={e=>setInventoryType(e.target.value)}><option value="">{t('all')}</option><option value="RAW_MATERIAL,ACCESSORY,PACKAGING">{lang==='ar'?'مواد خام وملحقات':'Raw Materials & Supplies'}</option><option value="FINISHED_GOOD,MANUFACTURED_INTERMEDIATE">{lang==='ar'?'منتجات مكتملة':'Finished Goods'}</option><option value="wip">{lang==='ar'?'إنتاج غير مكتمل مخزن':'Stored Unfinished / WIP'}</option></select></label><StoredUnfinishedInventory {...props}/></>:<WarehouseInventory inventoryFilter={<label className="warehouse-type-filter">{lang==='ar'?'نوع المخزون':'Inventory type'}<select value={inventoryType} onChange={e=>setInventoryType(e.target.value)}><option value="">{t('all')}</option><option value="RAW_MATERIAL,ACCESSORY,PACKAGING">{lang==='ar'?'مواد خام وملحقات':'Raw Materials & Supplies'}</option><option value="FINISHED_GOOD,MANUFACTURED_INTERMEDIATE">{lang==='ar'?'منتجات مكتملة':'Finished Goods'}</option><option value="wip">{lang==='ar'?'إنتاج غير مكتمل مخزن':'Stored Unfinished / WIP'}</option></select></label>} onStoredUnfinished={()=>setInventoryType('wip')} inventoryType={inventoryType} onLanguageChange={props.onLanguageChange} onOutputRelated={props.onOutputRelated} snapshot={s} t={t} lang={lang} command={command} can={can} revision={revision} onChanged={refresh} onConfigure={configure} onReceive={row=>setReceiveRow({...row})}/>}
       </WarehouseReceiving>
@@ -91,8 +96,18 @@ export default function Warehouse(props: FeatureProps & {initialWorkspace?:'inve
           else void run('dispatch_sales_quantity',{sales_order:dispatch.order.id,line:dispatch.line.id,quantity:dispatchAmount});
         }}>{t(completeShipment?'dispatchCompleteOrder':'confirmDispatch')}</button></div>
     </Dialog>}
-    {dialog==='warehouses'&&<Dialog {...props} title={lang==='ar'?'إدارة المستودعات':'Manage Warehouses'} busy={busy} onClose={()=>{if(!busy)setDialog('');}}><WarehouseDefinitions {...props} onBusyChange={setBusy}/></Dialog>}
-    {dialog && dialog!=='warehouses' && <Dialog {...props} title={t(dialog === 'configure' ? 'configureStock' : 'adjustStock')} t={t} onClose={() => { if (!busy) setDialog(''); }}>
+    {dialog==='warehouses'&&<Dialog {...props} title={lang==='ar'?'إدارة المستودعات':'Manage Warehouses'} busy={busy} onClose={()=>{if(!busy)setDialog('');}}>
+      {can('warehouse','view')&&<button type="button" disabled={busy} onClick={()=>setDialog('capacity')}>{lang==='ar'?'سعة المستودع':'Warehouse Capacity'}</button>}
+      <WarehouseDefinitions {...props} onBusyChange={setBusy}/>
+    </Dialog>}
+    {dialog==='capacity'&&can('warehouse','view')&&<Dialog {...props} title={lang==='ar'?'سعة المستودع':'Warehouse Capacity'} busy={busy} onClose={()=>{
+      if(busy)return;
+      const url=new URL(window.location.href);
+      url.searchParams.delete('capacity');
+      if (url.href!==window.location.href) window.history.replaceState(window.history.state,'',url);
+      setDialog('');
+    }}><WarehouseCapacity {...props} onBusyChange={setBusy}/></Dialog>}
+    {dialog && !['warehouses','capacity'].includes(dialog) && <Dialog {...props} title={t(dialog === 'configure' ? 'configureStock' : 'adjustStock')} t={t} onClose={() => { if (!busy) setDialog(''); }}>
       {dialog==='configure'&&<MaterialDeviationPolicy props={props}/>}
       {dialog==='configure'&&<button onClick={()=>{setDialog('adjust');setQuantity('');setReason('');setNotice('');}}>{t('adjustStock')}</button>}
       <form onSubmit={event => { event.preventDefault();

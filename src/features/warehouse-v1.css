@@ -134,3 +134,12 @@
 
 .dialog.raw-material-return-dialog>header h2{font-size:1.4rem;line-height:1.3}.dialog.raw-material-return-dialog fieldset{display:grid;gap:14px}.dialog.raw-material-return-dialog label{display:grid;gap:6px}.dialog.raw-material-return-dialog input:not([type=checkbox]),.dialog.raw-material-return-dialog textarea{width:100%;max-width:100%;min-width:0}@media(max-width:600px){.dialog.raw-material-return-dialog>header h2{font-size:1.2rem}}
 .dialog.warehouse-v1-drawer:has(.raw-return-receipt){width:min(640px,100%);max-width:100%}.dialog.warehouse-v1-drawer:has(.raw-return-receipt)>header h2{min-width:0;margin-inline-end:auto;overflow-wrap:anywhere}@media(max-width:600px){.dialog.warehouse-v1-drawer:has(.raw-return-receipt)>header h2{font-size:1.2rem}}
+
+.warehouse-capacity{display:grid;gap:var(--fl-space-12);min-inline-size:0}
+.warehouse-capacity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--fl-space-12);align-items:end}
+.warehouse-capacity :is(summary,button,select,input:not([type=checkbox])){min-block-size:44px}
+.warehouse-capacity summary{cursor:pointer;padding-block:var(--fl-space-12);overflow-wrap:anywhere}
+.warehouse-capacity-status{margin:0}.warehouse-capacity-status p{margin-block:.5em 0}
+.warehouse-capacity .receipt-actions{margin-block-start:var(--fl-space-12);flex-wrap:wrap}
+.warehouse-capacity input[type=checkbox]{margin-inline-end:.5em}
+@media(max-width:600px){.warehouse-capacity-grid{grid-template-columns:minmax(0,1fr)}}
