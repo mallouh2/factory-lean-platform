@@ -161,7 +161,7 @@ Benefit reporting needs comparable baseline performance, expected and realized i
 
 ### FL-SF-19 — Financial & Working Capital Optimization
 
-**Owner-approved scope · 10 December 2026.** Evaluate inventory capital, unrestricted liquidity and Purchasing budget and affordability as distinct constraints beside physical Warehouse capacity. Accounts receivable, payable and net working capital retain separate measures. [3D.1 valuation](aps-phase-3d1-capital.md) is a controlled, read-only foundation. 3D.2–3D.6 cover configuration, liquidity, financial evidence, budget and integrated advisory in the [approved sequence](aps-phase-3d-financial-architecture.md#development-sequence). Accounting authority, confidential access, D6 and activation are outstanding decisions.
+**Owner-approved simplified scope · 10 December 2026.** Evaluate inventory capital, unrestricted liquidity and Purchasing budget and affordability alongside independent physical Warehouse capacity. [3D.1 valuation](aps-phase-3d1-capital.md) is complete. The [simplified sequence](aps-phase-3d-financial-architecture.md#development-sequence) continues with optional settings, periodic expectations and approximate costs in 3D.2, liquidity in 3D.3 and advisory in 3D.4. Accounting authorization, confidential grants, D6 and activation retain separate gates.
 
 ## H. Industrial connectivity
 

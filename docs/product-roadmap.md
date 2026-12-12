@@ -54,4 +54,4 @@ The [canonical opening capture](aps-phase-3b3d-canonical-opening.md) and rule-le
 
 ### APS Phase 3D Financial & Working Capital Optimization
 
-The [approved six-slice sequence](aps-phase-3d-financial-architecture.md#development-sequence) expands operational decisions to inventory capital, liquidity and Purchasing affordability alongside physical capacity. [Phase 3D.1](aps-phase-3d1-capital.md) delivers exact read-only inventory valuation and controlled advisory comparison. Approved cost, ownership, FX and ceiling evidence and financial confidentiality are prerequisites for a 3D.2 implementation. Phase 3E and the evidence-gated Phase 3B.4 retain their scope.
+The [approved simplified sequence](aps-phase-3d-financial-architecture.md#development-sequence) is 3D.1 exact valuation, 3D.2 optional financial settings and estimated costs, 3D.3 periodic liquidity and 3D.4 integrated Planning and Purchasing advisory. 3D.1 is complete and [3D.2](aps-phase-3d2-financial-settings.md) passed installed local acceptance. Detailed invoice, settlement and budget implementation was superseded. Phase 3E and the evidence-gated Phase 3B.4 retain their scope.

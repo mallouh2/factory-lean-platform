@@ -9,7 +9,7 @@ export function operationalNavigation(can) {
     {id:'quality', label:'quality', items:['quality']},
     {id:'maintenance', label:'maintenance', items:['maintenance']},
     {id:'lean', label:'lean', items:[can('lean')?'lean':'downtime']},
-    {id:'administration', label:'factoryAdministration', items:['settings','employees','roles','audit','support']},
+    {id:'administration', label:'factoryAdministration', items:['settings','finance','employees','roles','audit','support']},
   ];
   const permission = {warehouseRequests:'warehouse', floor:'lines', productionHistory:'orders'};
   return definitions.map(group=>({...group, items:group.items.filter(item=>item==='manageLinesMachines'?(can('lines','edit')||can('centers','edit')||can('lines','create')||can('centers','create')):can(permission[item]||item))}))

@@ -78,7 +78,7 @@ function recognized(cost,event,study){
   requireThat(typeof cost.currency==='string'&&currency.test(cost.currency),'invalid original currency');
   if(event.kind==='opening'?recognition>event.at:recognition!==event.at) return null;
   if(!rateStatus(cost,recognition,study.asOf)) return null;
-  const amount=value(cost.amount);
+  const amount=cost.basis==='per-stock-unit'&&event.kind==='opening'?mul(value(cost.amount),value(event.quantity)):value(cost.amount);
   if(cost.currency===study.currency){
     requireThat(!cost.fx,'unexpected FX for base currency');
     return amount;

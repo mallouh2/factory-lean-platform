@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
         process.env.VERCEL_ENV !== "production" &&
         process.env.SUPABASE_URL === "https://silmfbpjyepalnggwulp.supabase.co" &&
         data?.membership?.status === "approved" &&
-        hasEveryDefinedPermission(data?.permissions, data?.tables?.permissions),
+        hasEveryDefinedPermission(data?.permissions, data?.tables?.permissions?.filter((definition: {module:string})=>definition.module!=='finance')),
     });
   } catch (e) {
     // Server diagnostics only; never send database details or credentials to the UI.

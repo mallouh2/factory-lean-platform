@@ -36,6 +36,7 @@ import Products from '@/features/Products';
 import MaterialFlow from '@/features/MaterialFlow';
 import Suppliers from '@/features/Suppliers';
 import Administration from "@/features/Administration";
+import FinancialSettings from '@/features/FinancialSettings';
 import { formatTime } from "./ui";
 import { permissionModule, previewPermissions, previewPresets } from "@/utils/permission-preview.mjs";
 import HistoryLimitWarning from "./HistoryLimitWarning";
@@ -63,7 +64,7 @@ const primary = [
   "quality",
   "reports",
 ];
-const admin = ["employees", "roles", "suppliers", "settings", "support", "audit"];
+const admin = ["employees", "roles", "suppliers", "settings", "finance", "support", "audit"];
 export default function FactoryApp() {
   const [lang, setLang] = useState<Language>("en"),
     [dirtyLayout, setDirtyLayout] = useState(false),
@@ -95,6 +96,7 @@ export default function FactoryApp() {
     ? previewPermissions(snapshot.permissions, previewMode) : [], [snapshot, previewMode]);
   const can = (module: string, action = "view") =>
     Boolean(
+      (module !== 'finance' || snapshot?.membership?.status === 'approved') && (
       (module === 'myPurchaseRequests' && action === 'view' && snapshot?.membership?.status === 'approved' && visiblePermissions.includes('factory:view')) ||
       (module === 'suppliers' && action === 'view' && visiblePermissions.includes('suppliers:edit')) ||
       (module === 'maintenancePlanning' && action === 'view' &&
@@ -102,7 +104,7 @@ export default function FactoryApp() {
       (module === 'maintenance' && action === 'view' && snapshot?.membership?.status === 'approved'
         && visiblePermissions.includes('factory:view')) || visiblePermissions.includes(
         `${permissionModule(module)}:${action}`,
-      ),
+      )),
     );
   const snapshotRequest=useRef(0);
   const loadingSnapshot = useRef(false);
@@ -569,6 +571,8 @@ export default function FactoryApp() {
                     <ProductionRecording {...props} surface="history" onHistoryBack={()=>navigate('lines')}/>
                   ) : view === "planning" ? (
                     <ProductionPlanning key={planningItemId || "planning"} {...props} initialItemId={planningItemId} onMaintenanceRepairOpen={openMaintenanceRepair} />
+                  ) : view === 'finance' ? (
+                    <FinancialSettings key={String(props.snapshot.factory?.id)} {...props}/>
                   ) : primary.includes(view) ? (
                     <Configuration key={view} {...props} view={view} />
                   ) : (
