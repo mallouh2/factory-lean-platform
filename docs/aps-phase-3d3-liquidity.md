@@ -11,7 +11,7 @@ The Financial Settings workspace shows a read-only liquidity estimate from one a
 
 ## Controlled comparison
 
-The pure evaluator can compare the same revision against one hypothetical payment schedule. Each payment has a unique identity, supported date and confirmed inclusion state. Included amounts stay in the baseline only. An unknown inclusion or unsupported date withholds the comparison. Independently supported dates for portions of aggregate receipts are allowed in the pure comparison, within the saved aggregate and currency. The installed workspace uses the saved aggregate scenario. There is no HTTP submission of hypothetical events and no automatic cash event from inventory, Sales or manufacturing.
+The pure evaluator can compare the same revision against one hypothetical payment schedule. Each payment has a unique identity, supported date and confirmed inclusion state. Included amounts stay in the baseline only. An unknown inclusion or unsupported date withholds the comparison. Independently supported dates for portions of aggregate receipts are allowed in the pure comparison, within the saved aggregate and currency. The Cash Flow workspace uses the saved aggregate scenario. The [Phase 3D.4 advisory](aps-phase-3d4-financial-advisory.md) accepts a scoped hypothetical outgoing payment for calculation only. Inventory, Sales and manufacturing do not generate automatic cash events.
 
 ## Verification cases
 

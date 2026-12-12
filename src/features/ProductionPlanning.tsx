@@ -31,6 +31,7 @@ import ChangeoverAdvisory,{PlanningChangeoverAdvice} from './ChangeoverAdvisory'
 import PlanningAdvisory from './PlanningAdvisory';
 import DemandCoverage from './DemandCoverage';
 import WarehouseCapacityAdvisory from './WarehouseCapacityAdvisory';
+import FinancialAdvisory from './FinancialAdvisory';
 import {
   capableCenters, capableLines, deadlineStatus, durationMs, finishAfterWorkingMs, firstAvailable, freeGaps, lineCapacity,
   isScheduled, panViewStart, workingCalendar, workingSegments, wheelViewStart,
@@ -57,6 +58,7 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
   FeatureProps & { initialItemId?: string | null }) {
   const [editingId, setEditingId] = useState<string | null>(initialItemId || null);
   const warehouseReviewLink = useRef<string|null>(null);
+  const financialReviewLink = useRef<string|null>(null);
   const [lineId, setLineId] = useState("");
   const [start, setStart] = useState("");
   const [busy, setBusy] = useState(false);
@@ -489,11 +491,14 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
   }
 
   useEffect(()=>{
-    if (warehouseReviewLink.current || !can('orders','view') || !can('warehouse','view')) return;
-    const item=new URLSearchParams(window.location.search).get('capacityItem');
+    if (warehouseReviewLink.current || financialReviewLink.current || !can('orders','view')) return;
+    const params=new URLSearchParams(window.location.search);
+    const financeItem=can('finance','view')?params.get('financialAdvisory'):null;
+    const item=financeItem??(can('warehouse','view')?params.get('capacityItem'):null);
     const order=item&&orders.find(row=>String(row.id)===item&&row.status==='planned');
     if (order) {
-      warehouseReviewLink.current=String(order.id);
+      if(financeItem) financialReviewLink.current=String(order.id);
+      else warehouseReviewLink.current=String(order.id);
       openEditor(order);
     }
   },[orders,s.factory?.id]);
@@ -1251,6 +1256,10 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
           initialOpen={warehouseReviewLink.current===String(editing.id)} line={lineId}
           start={proposal&&!proposal.error?new Date(proposal.start).toISOString():''}
           finish={proposal&&!proposal.error?new Date(proposal.finish).toISOString():''}/>}
+        {s.factory?.id&&can('finance','view')&&can('orders','view')&&lineId&&proposal&&!proposal.error&&editing.status==='planned'&&
+          <FinancialAdvisory scope={{kind:'planning',factory:String(s.factory.id),item:String(editing.id),line:lineId,
+            start:new Date(proposal.start).toISOString(),finish:new Date(proposal.finish).toISOString()}}
+            freshness={s.fetchedAt} t={t} initialOpen={financialReviewLink.current===String(editing.id)}/>}
         {suggestedGaps.length > 0 && <div className="planning-gap-choices">
           <strong>{t("planningEarliestAvailable")}</strong>
           {suggestedGaps.map((gap: { start: number; finish: number; slot: { start: number } }) =>

@@ -1,10 +1,11 @@
 import {useTableDetails,TableDetailsAction} from '@/components/useTableDetails';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { FeatureProps } from './types';
 import { Dialog, Field, formatTime } from '@/components/ui';
 import { useSupply, useSupplyCommand, type SupplyRow } from './useSupply';
 import Suppliers from './Suppliers';
 import PurchaseSupplier, { type SupplierChoice } from './PurchaseSupplier';
+import FinancialAdvisory from './FinancialAdvisory';
 const statuses = ['REQUESTED', 'UNDER_REVIEW', 'NEEDS_CLARIFICATION', 'ORDERED', 'READY_FOR_RECEIPT', 'RECEIVED', 'REJECTED', 'CANCELLED'];
 const columns = [['code','purchaseReference'],['item_name','purchaseItem'],['quantity','quantity'],['unit','unit'],['requested_by_name','requestedBy'],['source_context','purchaseContext'],['created_at','requestDate'],['status','status'],['supplier_name','supplier']];
 export default function Purchasing(props: FeatureProps & { mine?: boolean; stock?: boolean; headerAction?: ReactNode }) {
@@ -18,6 +19,11 @@ export default function Purchasing(props: FeatureProps & { mine?: boolean; stock
   const explanation=useRef<HTMLTextAreaElement>(null);
   const read = useSupply(s,stock?'stock_purchases':mine?'mine':'purchases',{page:String(page),filters:JSON.stringify(filters),...(selected?{selected}:{})});
   const action = useSupplyCommand(props.command,s.factory?.id);
+  useEffect(()=>{
+    if(mine||stock) return;
+    const id=new URLSearchParams(window.location.search).get('purchaseAdvisory');
+    if(id&&/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)) setSelected(id);
+  },[mine,stock]);
   function openDetails(row:SupplyRow){setSelected(String(row.id));setReason('');setSupplier({id:String(row.supplier_id||''),name:String(row.supplier_name||'')});setReasonAction('');setReasonInvalid(false);action.clearError();}
   const detail = read.data?.selected;
   const manage = !mine && !stock && can('purchasing','edit');
@@ -92,6 +98,10 @@ export default function Purchasing(props: FeatureProps & { mine?: boolean; stock
             <div className="row-actions"><button className="primary" disabled={action.busy}>{t(reasonKeys[reasonAction]+'Confirm')}</button><button type="button" disabled={action.busy} onClick={()=>{setReasonAction('');setReason('');setReasonInvalid(false);}}>{t('close')}</button></div>
           </form>}</>}
         {action.error&&<p role="alert">{t(action.error)}</p>}
+        {!mine&&!stock&&can('finance','view')&&s.factory?.id&&String(detail.id)===selected&&
+          !['RECEIVED','REJECTED','CANCELLED'].includes(String(detail.status))&&
+          <FinancialAdvisory scope={{kind:'purchase',factory:String(s.factory.id),item:selected,revision:String(detail.revision)}}
+            freshness={s.fetchedAt} t={t} initialOpen={new URLSearchParams(window.location.search).has('purchaseAdvisory')}/>}
         <details><summary>{t('supplyHistory')}</summary><ol>{((detail.history||[]) as SupplyRow[]).map(event=><li key={String(event.id)}>{t('purchaseStatus_'+String(event.status))} · {String(event.actor_name)} · {stamp(event.created_at)}{Boolean(event.note)&&<p className="supply-note">{String(event.note)}</p>}</li>)}</ol></details>
       </>:<p role="status">{t(read.busy?'loading':read.error||'noResults')}</p>}
     </Dialog>}

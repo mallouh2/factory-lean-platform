@@ -116,8 +116,8 @@ export function projectLiquidity(snapshot){
   return summarize(prepare(snapshot));
 }
 
-// Only a future trusted caller can supply independently evidenced dated inflow
-// portions from the saved aggregates. No live endpoint accepts hypothetical data.
+// Dated inflow portions require independent evidence. The advisory endpoint
+// supplies hypothetical outgoing payments only.
 export function compareLiquidity(snapshot,candidate,datedInflows=[]){
   const data=prepare(snapshot);
   const unavailable=(reason,baseline=summarize(data))=>({status:'unavailable',reason,baseline,candidate:null});
@@ -147,7 +147,9 @@ export function compareLiquidity(snapshot,candidate,datedInflows=[]){
     if(entry.coverage==='incremental') payments.push({...entry,amount});
   }
   const incremental=sum(payments.map(event=>event.amount));
-  const remainder=data.budget&&subtractExact(data.budget,incremental);
+  const budgetCharge=candidate.budgetCharge===undefined?incremental:money(candidate.budgetCharge);
+  if(!budgetCharge) return unavailable('candidate',baseline);
+  const remainder=data.budget&&subtractExact(data.budget,budgetCharge);
   return {status:'compared',baseline,candidate:summarize({...data,budget:remainder&&nonnegative(remainder)},incoming,payments),
     incremental:formatExactDecimal(incremental),budgetShortfall:formatExactDecimal(remainder&&nonnegative(subtractExact(zero,remainder)))};
 }

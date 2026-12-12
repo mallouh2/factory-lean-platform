@@ -9,7 +9,7 @@ On 10 December 2026 the owner approved a simplified operational financial scope.
 | 3D.1 | Completed exact, read-only invested inventory valuation foundation. |
 | 3D.2 | [Optional financial settings, periodic expectations and estimated item costs](aps-phase-3d2-financial-settings.md). |
 | 3D.3 | [Read-only period-by-period cash flow, reserve and liquidity projection](aps-phase-3d3-liquidity.md). |
-| 3D.4 | Integrated advisory for Planning and Purchasing decisions. |
+| 3D.4 | [Read-only advisory in Planning and Purchasing](aps-phase-3d4-financial-advisory.md). |
 | 3E | Production opportunity optimization. |
 
 Phase 3E production opportunity optimization and independently evidence-gated Phase 3B.4 forecasting activation retain their own gates.
