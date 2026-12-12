@@ -30,6 +30,7 @@ import { useOperationalPlanningBoard } from './useOperationalPlanningBoard';
 import ChangeoverAdvisory,{PlanningChangeoverAdvice} from './ChangeoverAdvisory';
 import PlanningAdvisory from './PlanningAdvisory';
 import DemandCoverage from './DemandCoverage';
+import IntegratedPlanningReview from './IntegratedPlanningReview';
 import WarehouseCapacityAdvisory from './WarehouseCapacityAdvisory';
 import FinancialAdvisory from './FinancialAdvisory';
 import {
@@ -890,7 +891,11 @@ export default function ProductionPlanning({ snapshot: s, t, lang, can, command:
         lines={lines} orders={orders} focusLine={lineFilter} canEdit={canEdit}/>}
     {process.env.NEXT_PUBLIC_SUPABASE_URL==='http://127.0.0.1:29720'&&s.factory?.id&&
       ['factory','orders','warehouse','sales_orders'].every(module=>can(module,'view'))&&
-      <DemandCoverage key={`demand-coverage-${String(s.factory.id)}`} factory={String(s.factory.id)} zone={zone} products={products} t={t} lang={lang}/>}
+      <>
+        <DemandCoverage key={`demand-coverage-${String(s.factory.id)}`} factory={String(s.factory.id)} zone={zone} products={products} t={t} lang={lang}/>
+        <IntegratedPlanningReview key={`integrated-review-${String(s.factory.id)}`} factory={String(s.factory.id)} products={products}
+          canFinance={can('finance','view')} t={t} lang={lang}/>
+      </>}
     <div className="planning-filters">
       <label>{t("line")} <select value={lineFilter} onChange={(event) => setLineFilter(event.target.value)}>
         <option value="">{t("all")}</option>{lines.filter((line) => !line.archived).map((line) =>

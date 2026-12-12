@@ -1,0 +1,31 @@
+.integrated-review-controls label { display:grid; flex:1 1 13rem; min-inline-size:0; gap:4px; }
+.integrated-review-controls select { inline-size:100%; min-block-size:44px; }
+.integrated-review-controls button { align-self:end; min-block-size:44px; }
+.integrated-review-result .fl-operational-metrics { margin:0; --fl-metric-columns:5; }
+.integrated-review-comparison {
+  display:grid; grid-template-columns:minmax(5.5rem,max-content) minmax(20px,1fr) max-content;
+  max-inline-size:42rem; gap:8px;
+}
+.integrated-review-comparison > strong { grid-column:1/-1; }
+.integrated-review-bar {
+  display:grid; grid-column:1/-1; align-items:center; grid-template-columns:subgrid;
+  gap:8px; font-variant-numeric:tabular-nums;
+}
+.integrated-review-track { block-size:10px; overflow:hidden; border-radius:4px; background:var(--fl-surface-subtle); }
+.integrated-review-track i { display:block; block-size:100%; background:var(--fl-semantic-info-foreground); }
+.integrated-review-track i[data-side="alternative"] { background:var(--fl-semantic-success-foreground); }
+.integrated-review-track i[data-worse="true"] { background:var(--fl-semantic-warning-foreground); }
+.integrated-review-detail { min-inline-size:0; border-block-start:1px solid var(--fl-border-default); }
+.integrated-review-detail summary { padding-block:8px; }
+.integrated-review-detail p { margin-block:8px; }
+.integrated-review-detail ul { margin-block:8px; padding-inline-start:20px; }
+.integrated-review-table { overflow:auto; max-inline-size:100%; }
+.integrated-review-table table { inline-size:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+.integrated-review-table :is(th,td) { padding:6px 8px; text-align:start; border-block-end:1px solid var(--fl-border-default); }
+.integrated-review-table tbody th { font-weight:var(--fl-weight-normal); }
+.integrated-review-table td { white-space:nowrap; }
+@media (max-width:640px) {
+  .integrated-review-controls button { inline-size:100%; }
+  .integrated-review-table { font-size:var(--fl-type-body-compact-size); }
+  .integrated-review-table :is(th,td) { padding-inline:4px; }
+}
