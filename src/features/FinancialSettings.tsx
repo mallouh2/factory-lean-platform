@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {Field} from '@/components/ui';
 import {financialAmount,financialPeriodStart} from '@/utils/financial-inputs.mjs';
+import {FinanceCashFlow,type Liquidity} from './FinanceCashFlow';
 import type {FeatureProps} from './types';
 import './financial-settings.css';
 
@@ -14,6 +15,7 @@ type Inputs=Record<typeof cashKeys[number],Amount>&{currency:string;effective:st
 type Revision={revision:number;input:Inputs;effective_date:string;period_end:string};
 type Item={kind:'material'|'product';id:string;code:string;name:string;name_ar?:string;unit:string};
 type Workspace={installed:boolean;canEdit:boolean;today:string;head:Revision|null;active:Revision|null;items:Item[];
+  liquidity?:Liquidity;
   valuation?:{classification:'unknown'|'authorized-estimate';known:string|null;currency?:string;missing:string[];
     omitted?:{missingCost:number;unknownQuantity:number}}};
 
@@ -33,6 +35,7 @@ export default function FinancialSettings({snapshot,lang,t,can}:FeatureProps){
   const [notice,setNotice]=useState('');
   const [loading,setLoading]=useState(true);
   const request=useRef<{signature:string;id:string}|null>(null);
+  const effectiveInput=useRef<HTMLInputElement>(null);
 
   async function load(signal?:AbortSignal){
     setLoading(true);
@@ -99,6 +102,7 @@ export default function FinancialSettings({snapshot,lang,t,can}:FeatureProps){
     {workspace?.installed===false&&<p role="status" className="muted">{t('finance_uninstalled')}</p>}
     {notice&&<p role={notice==='financeSaved'?'status':'alert'} className="finance-notice">{t(notice)}</p>}
     {workspace&&draft&&<>
+      {workspace.liquidity&&<FinanceCashFlow result={workspace.liquidity} t={t} lang={lang} onRefresh={enabled&&!busy?()=>effectiveInput.current?.focus():undefined}/>}
       <div className="finance-summary">
         <div><span>{t('financeStatus')}</span><strong>{t(workspace.active?'financeActive':workspace.head?'financeInactive':'financeUnconfigured')}</strong></div>
         <div><span>{t('financeValuation')}</span><strong>{valuation?.known!=null?<bdi dir="ltr">{knownAmount} {valuation.currency}</bdi>:t('financeUnknown')}</strong>
@@ -112,7 +116,8 @@ export default function FinancialSettings({snapshot,lang,t,can}:FeatureProps){
             {cashKeys.map(key=>amount('finance_'+key,draft[key],value=>change({[key]:value})))}
             <Field label={t('financeCurrency')}><input dir="ltr" autoComplete="off" pattern="[A-Z]{3}" maxLength={3} required value={draft.currency}
               readOnly={Boolean(workspace.head&&monetaryInputExists)} onChange={event=>change({currency:event.target.value.toUpperCase()})}/></Field>
-            {date('financeEffective',draft.effective,effective=>changeDates({effective}))}
+            <Field label={t('financeEffective')}><input ref={effectiveInput} dir="ltr" lang="en" type="date" value={draft.effective} required
+              onChange={event=>changeDates({effective:event.target.value})}/></Field>
             {date('financeEnd',draft.end,end=>change({end}))}
           </div>
           <details className="finance-section">

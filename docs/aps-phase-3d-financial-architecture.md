@@ -8,7 +8,7 @@ On 10 December 2026 the owner approved a simplified operational financial scope.
 | --- | --- |
 | 3D.1 | Completed exact, read-only invested inventory valuation foundation. |
 | 3D.2 | [Optional financial settings, periodic expectations and estimated item costs](aps-phase-3d2-financial-settings.md). |
-| 3D.3 | Simplified period-by-period cash flow, reserve and liquidity projection. |
+| 3D.3 | [Read-only period-by-period cash flow, reserve and liquidity projection](aps-phase-3d3-liquidity.md). |
 | 3D.4 | Integrated advisory for Planning and Purchasing decisions. |
 | 3E | Production opportunity optimization. |
 
@@ -46,4 +46,4 @@ Amounts in one illustrative currency. Assumed timing is part of each result. Mis
 
 ## Next bounded slice
 
-After installed 3D.2 acceptance, 3D.3 should deliver a pure, bounded comparison from one active financial settings revision. Project weekly or monthly balances, use an explicit conservative intra-period timing assumption, retain unknowns, distinguish reserve shortfall from negative cash, and support one separately justified incremental candidate. Check CF01–CF06 before integrating advice. There is no liquidity evaluator in 3D.2. See the [scientific register](scientific-reference-register.md) and [exact valuation contract](aps-phase-3d1-capital.md).
+[Phase 3D.3](aps-phase-3d3-liquidity.md) implements the saved-settings projection and verifies CF01–CF06. Phase 3D.4 can bind one advisory Purchasing candidate to the same factory, revision, payment timing and evidence of inclusion in aggregate obligations. Operational changes and financial access retain separate approval gates. See the [scientific register](scientific-reference-register.md) and [exact valuation contract](aps-phase-3d1-capital.md).

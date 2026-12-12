@@ -1,6 +1,7 @@
 import {NextRequest, NextResponse} from 'next/server';
 import {authenticatedClient, verifyOrigin} from '@/services/authorization';
 import {estimateNativeInventory} from '@/services/aps3d-financial-settings.mjs';
+import {projectLiquidity} from '@/services/aps3d-liquidity.mjs';
 import {recordingFailure, recordingFetch} from '@/utils/production-recording-v3.mjs';
 
 const headers={'Cache-Control':'private, no-store'};
@@ -34,7 +35,7 @@ export async function GET(req:NextRequest){
     }
     const {positions,...settings}=data;
     const valuation=estimateNativeInventory(factory,{...settings,positions});
-    return json({...settings,installed:true,valuation});
+    return json({...settings,installed:true,valuation,liquidity:projectLiquidity(settings)});
   }catch(error){return failure(error);}
 }
 

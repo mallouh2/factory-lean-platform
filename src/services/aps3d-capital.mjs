@@ -55,6 +55,7 @@ function exact(a){
   }
   return `${negative?'-':''}${n/a[1]}${tail?'.'+tail:''}`;
 }
+export {value as readExactDecimal,exact as formatExactDecimal,add as addExact,sub as subtractExact,compare as compareExact};
 function canonical(input){
   if(Array.isArray(input)) return input.map(canonical);
   if(input&&typeof input==='object'){
