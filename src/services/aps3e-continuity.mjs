@@ -109,7 +109,7 @@ function attribution(rows, coverage, opportunity, cutoff, boundary) {
     breakdown:Object.fromEntries(Object.entries(totals).map(([key,value])=>[key,formatExactDecimal(value)]))};
 }
 
-export function replayControlledContinuity(opportunity, study) {
+export function replayControlledContinuity(opportunity, study, {compareMenu=false,observeChecks}={}) {
   const {id,...binding}=opportunity;
   const {cutoff,scope,events,output,outputCoverage,reassessment,currentSnapshot,currentBaseline,previous} = study;
   const base = {version,opportunity:id,cutoff,advisoryOnly:true,eligibleQuantity:null,produced:null,
@@ -146,7 +146,10 @@ export function replayControlledContinuity(opportunity, study) {
       reassessment.production?.increment!==binding.increment || !text(currentBaseline) ||
       fixedWorkRevision(reassessment.production?.fixedWork)!==currentBaseline)
     return {...base,state:'paused',reason:'current-reassessment-required'};
-  const next = evaluateControlledOpportunity(reassessment,{factory:scope.factory,currentSnapshot});
+  const next = evaluateControlledOpportunity(reassessment,{factory:scope.factory,currentSnapshot,compareMenu,
+    remaining:base.remaining,observeChecks});
+  if (compareMenu && !['stale','outside-factory','expired'].includes(next.state))
+    return {...base,state:'comparison-ready',reason:'same-run-current-evidence',menu:next};
   if (next.state!=='supported-controlled') return {...base,state:'paused',reason:'current-feasibility-unresolved',
     constraint:next.missing?.[0]??next.binding??next.state};
   const increment = exact(binding.increment);

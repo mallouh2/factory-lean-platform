@@ -5,6 +5,7 @@ import {demandCoverageSelect,reconcileDemandCoverage} from '../src/services/aps3
 import {collectCanonicalShadowOpening} from '../src/services/aps3b-shadow-opening.mjs';
 import {reviewCanonicalOpportunity} from '../src/services/aps3e-opportunity.mjs';
 import {readCanonicalContinuity} from '../src/services/aps3e-continuity.mjs';
+import {reviewCanonicalComparison} from '../src/services/aps3e-comparison.mjs';
 import {withDemandEvidenceConnection} from './production-recording-full-app/demand-evidence-connection.mjs';
 
 const root='D:/FactoryLean/Preview/review-20261108';
@@ -45,10 +46,18 @@ const report=await connect(async query=>{
   assert.equal(continuity.state,'paused');
   assert.equal(continuity.evidence.activeRun,true);
   assert.equal(continuity.eligibleQuantity,null);
+  const comparison=reviewCanonicalComparison(continuity);
+  assert.equal(comparison.state,'evidence-incomplete');
+  assert.equal(comparison.preferred,null);
+  assert.equal(comparison.maxSupportedTestedQuantity,null);
+  assert.equal(comparison.operational,false);
   for(const field of ['factory','product','line','run']){
     const invalid=await readCanonicalContinuity(query,opening,{...scope,[field]:foreign},coverage);
     assert.match(invalid.state,/^outside-/);
+    assert.equal(reviewCanonicalComparison(invalid).preferred,null);
   }
+  await assert.rejects(()=>readCanonicalContinuity(query,{...opening,horizonHours:opening.horizonHours+1},scope,coverage),
+    /snapshot identity changed/);
   assert.equal(result.state,'incomplete');
   assert.equal(result.forecastQualified,false);
   assert.equal(result.operational,false);
@@ -59,7 +68,7 @@ const report=await connect(async query=>{
   const [read]=await query("select jsonb_build_object('readOnly',current_setting('transaction_read_only')='on','visibility',pg_current_snapshot()::text);");
   assert.deepEqual(read,{readOnly:true,visibility:opening.opening.visibility});
   await query('rollback;');
-  return {...result,continuityReview:continuity,product:opening.evidenceStatus.code,sourceMode:scope.run?'observed-source':'projected-source',
+  return {...result,continuityReview:continuity,comparisonReview:comparison,product:opening.evidenceStatus.code,sourceMode:scope.run?'observed-source':'projected-source',
     wrongLine:wrongLine.state,wrongRun:wrongRun.state,truncated:opening.truncation,readOnly:true};
 });
 

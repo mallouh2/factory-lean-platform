@@ -4,6 +4,7 @@ import {freezeCapacityStudy} from '../src/services/aps3c-capacity-contract.mjs';
 import {evaluateControlledOpportunity, evaluateOpportunityContinuity, freezeControlledOpportunity,
   idOfTrial} from '../src/services/aps3e-opportunity.mjs';
 import {bindControlledContinuity,fixedWorkRevision,replayControlledContinuity} from '../src/services/aps3e-continuity.mjs';
+import {compareControlledOpportunity} from '../src/services/aps3e-comparison.mjs';
 
 const time = hour => new Date(Date.UTC(2026,11,12,hour)).toISOString();
 const day = '2026-12-12';
@@ -295,16 +296,17 @@ function continuityFixture(options={}) {
     data.continuity={...reference,mode:'observed',state:'continuous',at:time(hour),availableAt:time(hour),produced:'0'};
     return data;
   };
-  const review = (hour, overrides={})=>{
+  const evidence = (hour, overrides={})=>{
     const {assessment,...changes}=overrides;
     const reassessment=assessment?freezeControlledOpportunity(assessment):null;
-    return replayControlledContinuity(opportunity,{scope:opportunity.scope,cutoff:time(hour),
+    return {scope:opportunity.scope,cutoff:time(hour),
       events:[event('physical-start',4),event('continuity-span',hour,{from:time(4)})],
       output:[recording('100')],outputCoverage:event('complete-optional-attribution',hour,{from:time(4)}),
       reassessment,currentSnapshot:reassessment?.id,currentBaseline:fixedWorkRevision(reassessment?.production.fixedWork),
-      ...changes});
+      ...changes};
   };
-  return {opportunity,event,recording,observed,review};
+  const review = (hour, overrides)=>replayControlledContinuity(opportunity,evidence(hour,overrides));
+  return {opportunity,event,recording,observed,evidence,review};
 }
 
 test('continuity A/E: shutdown expires 150 m and later benign evidence cannot reopen it',()=>{
@@ -379,5 +381,178 @@ test('continuity replay is deterministic across duplicates, late evidence and ex
   assert.equal(review(8,{output:[...rows,recording('90',5,{id:'duplicate-allocation',entry:'different-entry'})]}).remaining,null);
   for(const field of ['factory','product','line','run']){
     assert.equal(review(7,{scope:{...opportunity.scope,[field]:'foreign'}}).reason,'scope-or-cutoff-mismatch');
+  }
+});
+
+function rankingFixture(options={}) {
+  const run=continuityFixture({quantities:['400'],increment:'10',rate:'100',demand:'400',stockMax:'500'});
+  const data=run.observed(7,'100',{quantities:['100','200','300'],demand:'400',
+    conversion:q=>String(Number(q)*20),...options});
+  const next=extra=>({...data.benefit.future,quantity:'100',id:'future-a',requirement:'sell-through-a',
+    setupSource:'change-a',setupMinutes:'45',startupScrapKg:'8',changeovers:'1',avoidedSetupCost:'100',...extra});
+  data.benefit.futures=[next()];
+  for(const trial of data.trials) trial.replacements=['future-a'];
+  data.rankingPolicy={...reference,authority:'controlled-comparison-policy',mode:'dominance',
+    dimensions:['setup','scrap','changeovers','futureProduction','capital','inventory','runtime','warehouse']};
+  function capture(changes={}) {
+    data.fixedService={...reference,authority:'controlled-checked-baseline',coverage:'complete-fixed-service',
+      fixedRevision:fixedWorkRevision(data.production.fixedWork),shortages:[],...changes.fixedService};
+    const {fixedService,...overrides}=changes;
+    return run.evidence(7,{assessment:data,output:[],...overrides});
+  }
+  return {data,run,next,capture,compare:changes=>compareControlledOpportunity(run.opportunity,capture(changes))};
+}
+
+test('ranking A: a matched 100 m replacement wins while 300 m remains feasible',()=>{
+  const f=rankingFixture();
+  const out=f.compare();
+  assert.equal(out.preferred,'100');
+  assert.equal(out.maxSupportedTestedQuantity,'300');
+  assert.equal(out.action,'operational-scenario');
+  assert.equal(out.alternatives[0].quantity,'0');
+  assert.equal(out.alternatives[0].state,'feasible');
+  assert.deepEqual(out.alternatives.slice(1).map(row=>[
+    row.quantity,row.benefit.setupMinutesAvoided,row.benefit.startupScrapKgAvoided,row.capitalExposure,row.benefit.futureProductionAvoided]),
+  [['100','45','8','2000','100'],['200','45','8','4000','100'],['300','45','8','6000','100']]);
+  assert.deepEqual(out.alternatives.at(-1).dominatedBy,['100','200']);
+  assert.deepEqual(out.baseline.service,{customer:1,required:1});
+  assert.equal('capitalExposure' in out.summary,false);
+  assert.equal('payment' in out.summary,false);
+});
+
+test('ranking B: supported setup/capital trade-off remains open unless an approved priority resolves it',()=>{
+  const f=rankingFixture();
+  f.data.benefit.futures.push(f.next({id:'future-b',requirement:'sell-through-b',setupSource:'change-b',
+    from:time(19),until:time(20)}));
+  for(const trial of f.data.trials.filter(row=>row.quantity!=='100')) trial.replacements.push('future-b');
+  assert.deepEqual(f.compare().frontier,['100','200']);
+  assert.equal(f.compare().state,'multiple-supported-alternatives');
+  assert.equal(f.compare().preferred,null);
+  f.data.rankingPolicy.priorities=['setup','capital'];
+  assert.equal(f.compare().preferred,'200');
+  assert.equal(f.compare().reason,'approved-decision-priority');
+  f.data.trials.find(row=>row.quantity==='100').replacements.push('future-b');
+  assert.equal(f.compare().state,'evidence-incomplete');
+});
+
+test('ranking C: run the dated financial check for every in-bound option',()=>{
+  const f=rankingFixture({quantities:['100','250','300'],budget:'250',quote:q=>q});
+  const out=f.compare();
+  assert.equal(out.preferred,'100');
+  assert.equal(out.maxSupportedTestedQuantity,'250');
+  assert.equal(out.eventCheckCount,3);
+  assert.deepEqual(out.alternatives.at(-1).blockers,['budget']);
+  assert.equal(out.alternatives.find(row=>row.quantity==='250').payment.budgetConsumed,'250');
+  assert.equal(out.alternatives.find(row=>row.quantity==='300').state,'infeasible');
+  const physical=rankingFixture({warehouseLimit:'199'});
+  assert.equal(physical.compare().maxSupportedTestedQuantity,'100');
+  assert.deepEqual(physical.compare().alternatives.at(-1).blockers,['warehouse']);
+  const unconfigured=rankingFixture({budget:null,capitalLimit:null});
+  assert.equal(unconfigured.compare().alternatives[1].checks.budget,'unconfigured');
+  assert.equal(unconfigured.compare().alternatives[1].checks.inventoryCapital,'unconfigured');
+});
+
+test('ranking D/E: compatible complete economics can prefer zero and missing cost stays unknown',()=>{
+  const f=rankingFixture({quantities:['100']});
+  Object.assign(f.data.rankingPolicy,{mode:'economics',modelRevision:'1',currency:'QAR'});
+  f.data.benefit.model={...reference,authority:'controlled-complete-cost',currency:'QAR',
+    periodMs:86400000,holdingPerUnitPeriod:'0.5'};
+  f.data.trials[0].economics={...reference,modelRevision:'1',quantity:'100',coverage:'all-incremental-costs',
+    conversion:'100',handling:'0',other:'0'};
+  const negative=f.compare();
+  assert.equal(negative.alternatives[1].benefit.expectedFinancialSavings,'-50');
+  assert.equal(negative.preferred,'0');
+  assert.equal(negative.state,'no-opportunity-justified');
+  assert.equal(negative.maxSupportedTestedQuantity,'100');
+  f.data.trials[0].economics.conversion='30';
+  assert.equal(f.compare().alternatives[1].benefit.expectedFinancialSavings,'20');
+  assert.equal(f.compare().preferred,'100');
+  assert.equal(f.compare().action,'supported-advisory');
+  f.data.benefit.model.holdingPerUnitPeriod=null;
+  assert.equal(f.compare().state,'evidence-incomplete');
+  assert.equal(f.compare().alternatives[1].benefit.expectedFinancialSavings,null);
+  assert.equal(f.compare().alternatives[1].benefit.costExposure.holding,null);
+  assert.equal(f.compare().alternatives[1].benefit.costExposure.conversion,'30');
+  f.data.rankingPolicy.mode='dominance';
+  assert.equal(f.compare().action,'operational-scenario');
+  f.data.risk=null;
+  assert.equal(f.compare().reason,'holding-risk');
+});
+
+test('ranking F: fixed service, replenishment, materials and calendar precede benefit',()=>{
+  for (const [kind,reason] of [['customer','confirmed-customer'],['required','required-replenishment']]) {
+    const f=rankingFixture();
+    f.data.production.fixedWork.push(fixed('protected',kind,7,9,10));
+    const out=f.compare();
+    assert.equal(out.state,'opportunity-infeasible');
+    assert.ok(out.alternatives.slice(1).every(row=>row.blockers.includes(reason)));
+    assert.equal(out.alternatives[0].state,'feasible');
+    const shortage=f.compare({fixedService:{shortages:[{id:'due-work',kind,reason:'uncovered'}]}});
+    assert.equal(shortage.baseline.state,'infeasible');
+    assert.equal(shortage.preferred,null);
+    assert.deepEqual(shortage.baseline.issues,[{id:'due-work',kind,reason:'uncovered'}]);
+  }
+  const late=rankingFixture();
+  late.data.production.fixedWork[0].serviceAt=time(5);
+  assert.equal(late.compare().baseline.issues[0].reason,'late-fixed-service');
+  const material=rankingFixture({available:'110'});
+  assert.equal(material.compare().maxSupportedTestedQuantity,'100');
+  assert.ok(material.compare().alternatives.at(-1).blockers.includes('materials:plastic'));
+  const closed=rankingFixture();
+  closed.data.production.calendar.workday_start='08:00';
+  assert.equal(closed.compare().reason,'working-calendar');
+  const noDemand=rankingFixture({demand:'0'});
+  assert.equal(noDemand.compare().preferred,'0');
+});
+
+test('ranking G: stale or terminal evidence invalidates recommendations and keeps quantity bounded',()=>{
+  const f=rankingFixture();
+  const normal=f.compare();
+  assert.equal(normal.preferred,'100');
+  const expired=f.compare({events:[f.run.event('shutdown',6)]});
+  assert.equal(expired.continuity.state,'expired');
+  assert.equal(expired.preferred,null);
+  assert.equal(f.compare({currentSnapshot:'old'}).reason,'stale');
+  assert.equal(f.compare({currentBaseline:'old'}).preferred,null);
+  assert.equal(f.compare({scope:{...f.run.opportunity.scope,factory:'different'}}).preferred,null);
+  const rem=f.compare({output:[f.run.recording('275')]});
+  assert.equal(rem.maxSupportedTestedQuantity,'100');
+  assert.deepEqual(rem.alternatives.at(-1).blockers,['unproduced-opportunity']);
+  assert.equal(f.compare({events:[f.run.event('physical-start',4),f.run.event('stop',5)],
+    output:[]}).preferred,null);
+});
+
+test('ranking candidate menu is bounded, deterministic and leaves ties unresolved',t=>{
+  const f=rankingFixture({quantities:Array.from({length:12},(_,i)=>String(100+i*10))});
+  const capture=f.capture();
+  const replay=()=>compareControlledOpportunity(f.run.opportunity,capture);
+  const first=replay();
+  assert.deepEqual(replay(),first);
+  assert.equal(first.testedCount,12);
+  assert.equal(first.eventCheckCount,12);
+  assert.equal(first.alternatives.length,13);
+  assert.equal(first.preferred,'100');
+  assert.equal(first.maxSupportedTestedQuantity,'210');
+  f.data.rankingPolicy.dimensions=['setup'];
+  assert.equal(f.compare().state,'multiple-supported-alternatives');
+  const tooMany=rankingFixture({quantities:Array.from({length:13},(_,i)=>String(100+i*10))});
+  assert.throws(()=>tooMany.capture(),/candidate menu/);
+
+  if(process.env.FACTORY_LEAN_MEASURE_3E3==='1'){
+    const runs=[];
+    for(let i=0;i<20;i++){
+      const perCheck=[];
+      const start=performance.now();
+      const report=compareControlledOpportunity(f.run.opportunity,capture,{observeChecks:ms=>perCheck.push(ms)});
+      runs.push({total:performance.now()-start,physicalFinancial:perCheck.reduce((a,b)=>a+b,0)});
+      assert.deepEqual(report,first);
+      assert.equal(perCheck.length,12);
+    }
+    const stats=key=>{
+      const values=runs.map(run=>run[key]).sort((a,b)=>a-b);
+      return {median:Number(values[10].toFixed(2)),p95:Number(values[18].toFixed(2))};
+    };
+    t.diagnostic(JSON.stringify({samples:runs.length,candidates:12,totalMs:stats('total'),
+      physicalFinancialMs:stats('physicalFinancial'),databaseReads:0,replayIdentical:true}));
   }
 });

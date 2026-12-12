@@ -19,7 +19,7 @@ export function advisoryContext(factory,candidate,snapshot){
     hasBudget:input?.budget!=null};
 }
 
-export function inventoryAdvisory(factory,candidate,snapshot,evidence){
+export function inventoryAdvisory(factory,candidate,snapshot,evidence,{includeDatedExposure=false}={}){
   const approved=snapshot.active?.input;
   const estimate=estimateNativeInventory(factory,snapshot);
   const ceiling=approved?.ceiling??null;
@@ -32,6 +32,7 @@ export function inventoryAdvisory(factory,candidate,snapshot,evidence){
     return unresolved;
   const result=compareInventoryCapital(evidence.study,evidence.candidate);
   return {state:result.candidate.status,estimate:'supported-comparison',ceiling,change:result.endingChange,
+    ...(includeDatedExposure?{maximumDatedIncrease:result.maximumDatedIncrease}:{}),
     headroom:result.candidate.minimumHeadroom};
 }
 

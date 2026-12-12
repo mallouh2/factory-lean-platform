@@ -31,6 +31,9 @@ class OpportunityReference(unittest.TestCase):
         baseline, extended = check(snapshot, fixed), check(snapshot, candidate)
         self.assertEqual(baseline.demand, extended.demand)
         self.assertEqual(baseline.occupancy, extended.occupancy[:2])
+        moved_customer = (Run("customer", "line", 1, 1, 3), *candidate[1:])
+        with self.assertRaisesRegex(InvalidSchedule, "Protected interval changed"):
+            check(snapshot, moved_customer)
         self.assertEqual(tuple(run.end for run in fixed), (2, 4))
         late = replace(snapshot, materials=(Material("plastic", 4, ((5, 2),)),))
         self.assertEqual(check(late, fixed).demand, check(snapshot, fixed).demand)

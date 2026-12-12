@@ -186,7 +186,7 @@ function materialBound(study, step) {
   return available;
 }
 
-function checks(study, trial, candidate, demand) {
+function checks(study, trial, candidate, demand, detailed) {
   const {scope, asOf, through, warehouse, finance} = study;
   const report = {warehouse:'unknown', inventoryCapital:'unknown', cash:'unknown', reserve:'unknown', budget:'unknown'};
   const impact = {warehouse:null, inventoryChange:null, payment:null};
@@ -200,7 +200,7 @@ function checks(study, trial, candidate, demand) {
       candidate:candidateScope, receipt:trial.receipt});
     if (result.state==='no-projected-breach') report.warehouse='within';
     else if (['projected-breach','existing-breach','worsens-breach'].includes(result.state)) report.warehouse='breach';
-    impact.warehouse = result.comparison?.conservative.map(row => ({dimension:row.dimension,unit:row.unit,
+    impact.warehouse = result.comparison?.conservative.map(row => ({...(detailed?{id:row.id}:{}),dimension:row.dimension,unit:row.unit,
       baselinePeak:row.baselinePeak.occupancy,candidatePeak:row.peak.occupancy,at:row.peak.at,
       minimumHeadroom:row.minimumHeadroom}))??null;
   }
@@ -221,8 +221,9 @@ function checks(study, trial, candidate, demand) {
     try {
       const estimate = inventoryAdvisory(scope.factory,candidate,settings,{
         revision:context.financeRevision,candidateRevision:candidate.revision,study:finance.capitalStudy,candidate:capital.candidate
-      });
+      },{includeDatedExposure:detailed});
       impact.inventoryChange = estimate.change;
+      if (detailed) impact.capitalExposure = estimate.maximumDatedIncrease??null;
       if (estimate.state==='breach') report.inventoryCapital='breach';
       else if (estimate.state==='within' && context.currency && settings.active.input.ceiling!==null &&
           estimate.change!==null) report.inventoryCapital='within';
@@ -246,20 +247,26 @@ function checks(study, trial, candidate, demand) {
     report.budget='unconfigured';
   if (cash.paymentDate) impact.payment = {date:cash.paymentDate,currency:cash.currency,incrementalCash:cash.incremental,
     reserveShortfall:cash.reserveShortfall,fundingGap:cash.fundingGap,budgetShortfall:cash.budgetShortfall};
+  if (detailed && impact.payment) impact.payment.budgetConsumed = report.budget==='within'||report.budget==='breach'?
+    (trial.payment.budgetTreatment==='included'?'0':cash.total):null;
   return {report,impact};
 }
 
+function matchesFuture(study,candidate,demand,future) {
+  const {scope,asOf,through}=study;
+  return tied(future,scope,asOf) && text(future.id) && future.demandRevision===study.demand.revision &&
+    future.role==='matched-discretionary-baseline' && future.id!==scope.order &&
+    !study.production.fixedWork.some(row=>row.id===future.id) &&
+    future.recipe===scope.recipe && future.specification===scope.specification && future.configuration===scope.configuration &&
+    instant(future.from) && future.from>candidate.finish && instant(future.until) && future.until>future.from &&
+    future.until<=demand.consumeAt && future.until<=through && text(future.setupSource) &&
+    text(future.setupRevision) && quantity(future.quantity,scope.unit) && positive(future.quantity);
+}
+
 function benefits(study, candidate, demand) {
-  const {scope, asOf, through, benefit, risk} = study;
+  const {scope, asOf, benefit, risk} = study;
   const future = benefit?.future;
-  const matched = tied(benefit,scope,asOf) && tied(future,scope,asOf) &&
-    future.demandRevision===study.demand.revision && future.role==='matched-discretionary-baseline' && future.id!==scope.order &&
-    !study.production.fixedWork.some(row => row.id===future.id) &&
-    future.recipe===scope.recipe && future.specification===scope.specification &&
-    future.configuration===scope.configuration && instant(future.from) && future.from>candidate.finish &&
-    instant(future.until) && future.until>future.from && future.until<=demand.consumeAt &&
-    future.until<=through && text(future.setupSource) && text(future.setupRevision) &&
-    quantity(future.quantity,scope.unit) && positive(future.quantity) &&
+  const matched = tied(benefit,scope,asOf) && matchesFuture(study,candidate,demand,future) &&
     compareExact(parse(future.quantity),parse(candidate.quantity))===0n;
   const setup = matched && amount(future.setupMinutes)?future.setupMinutes:null;
   const scrap = matched && amount(future.startupScrapKg)?future.startupScrapKg:null;
@@ -283,7 +290,60 @@ function benefits(study, candidate, demand) {
       (expectedFinancialSavings===null||!expectedFinancialSavings.startsWith('-'))};
 }
 
-export function evaluateControlledOpportunity(study, {factory, currentSnapshot}) {
+function menuBenefits(study, candidate, demand, trial) {
+  const {scope,asOf,benefit,risk}=study;
+  const holdingMs=Date.parse(demand.consumeAt)-Date.parse(candidate.finish);
+  const holdingSupported=tied(risk,scope,asOf) && risk.policy==='controlled-holding' &&
+    instant(risk.consumeBy) && demand.consumeAt<=risk.consumeBy;
+  const {costExposure,holdingValue,costComplete}=menuCosts(study,candidate,trial,holdingMs);
+  const missing={setupMinutesAvoided:null,startupScrapKgAvoided:null,changeoversAvoided:null,
+    futureProductionAvoided:null,holdingMs,holdingSupported,costExposure,expectedFinancialSavings:null,realizedSavings:null};
+  if (!tied(benefit,scope,asOf)) return missing;
+  const replacements=trial.replacements;
+  const population=benefit.futures??(benefit.future?[benefit.future]:[]);
+  const ids=replacements??(benefit.future?.quantity===candidate.quantity?[benefit.future.id]:null);
+  if (!bounded(population,12) || !distinct(population) || !bounded(ids,12) || new Set(ids).size!==ids.length)
+    return missing;
+  const future=ids.map(id=>population.find(row=>row.id===id));
+  if (!future.every(row=>matchesFuture(study,candidate,demand,row) &&
+      instant(trial.receipt?.timing?.latest) && trial.receipt.timing.latest<=row.from) ||
+      new Set(future.map(row=>row.setupRevision+'/'+row.setupSource)).size!==future.length ||
+      new Set(future.map(row=>row.requirement??row.id)).size!==future.length) return missing;
+  const replaced=sum(future.map(row=>row.quantity));
+  if (compareExact(replaced,parse(candidate.quantity))>0n) return missing;
+  const aggregate=key=>future.every(row=>amount(row[key]))?fmt(sum(future.map(row=>row[key]))):null;
+  const setupMinutesAvoided=aggregate('setupMinutes'),startupScrapKgAvoided=aggregate('startupScrapKg');
+  const changeoversAvoided=aggregate('changeovers'),futureProductionAvoided=fmt(replaced);
+  let economics=null;
+  if (costComplete && future.every(row=>amount(row.avoidedSetupCost))) {
+    const {conversion,handling,other}=costExposure;
+    const savings=sum(future.map(row=>row.avoidedSetupCost));
+    const net=subtract(subtract(savings,holdingValue),sum([conversion,handling,other]));
+    economics={modelRevision:benefit.model.revision,...costExposure,net:fmt(net)};
+  }
+  return {...missing,setupMinutesAvoided,startupScrapKgAvoided,changeoversAvoided,futureProductionAvoided,
+    operations:future.map(row=>row.id),economics,expectedFinancialSavings:economics?.net??null,
+    justified:[setupMinutesAvoided,startupScrapKgAvoided,changeoversAvoided,futureProductionAvoided].some(positive)};
+}
+
+function menuCosts(study,candidate,trial,holdingMs) {
+  const {scope,asOf}=study;
+  const model=study.benefit?.model,cost=trial.economics;
+  if (tied(model,scope,asOf) && model.authority==='controlled-complete-cost' &&
+      /^[A-Z]{3}$/.test(model.currency) && model.currency===study.finance?.settings?.active?.input.currency) {
+    const matchedCost=tied(cost,scope,asOf) && cost.modelRevision===model.revision && cost.quantity===candidate.quantity;
+    const holding=Number.isSafeInteger(model.periodMs) && model.periodMs>0 && amount(model.holdingPerUnitPeriod)?
+      times(times(parse(model.holdingPerUnitPeriod),parse(candidate.quantity)),[BigInt(Math.ceil(holdingMs/model.periodMs)),1n]):null;
+    const supportedCost=key=>matchedCost && amount(cost[key])?cost[key]:null;
+    const conversion=supportedCost('conversion'),handling=supportedCost('handling'),other=supportedCost('other');
+    return {costExposure:{currency:model.currency,holding:holding?fmt(holding):null,conversion,handling,other},holdingValue:holding,
+      costComplete:matchedCost && cost.coverage==='all-incremental-costs' && Boolean(holding) &&
+        [conversion,handling,other].every(amount)};
+  }
+  return {costExposure:null,costComplete:false};
+}
+
+export function evaluateControlledOpportunity(study, {factory, currentSnapshot, compareMenu=false, remaining, observeChecks}) {
   const {id, ...input} = study;
   const base = {version, evidenceClass:'controlled-study', advisoryOnly:true, operational:false, snapshot:id};
   if (factory!==input.scope?.factory) return {state:'outside-factory'};
@@ -307,6 +367,7 @@ export function evaluateControlledOpportunity(study, {factory, currentSnapshot})
     ['stock-maximum',room[0]>0n?quotient(room,step):0n],
     [time.rule,quotient(times(rate,[BigInt(time.at-Date.parse(from)),BigInt(HOUR)]),step)],
     ...materials.map(row => ['materials:'+row.id,row.steps])];
+  if (compareMenu && remaining!=null) upper.push(['unproduced-opportunity',quotient(parse(remaining),step)]);
   upper.sort((a,b) => a[1]<b[1]?-1:a[1]>b[1]?1:0);
   const [binding,steps] = upper[0];
   const upperQuantity = fmt(times(step,[steps,1n]));
@@ -315,27 +376,51 @@ export function evaluateControlledOpportunity(study, {factory, currentSnapshot})
   const matchedBaseline = {through:input.through, fixed, unchanged:true};
   const result = {...base,scope,continuity:continuity.mode,upperQuantity,binding,baseline:matchedBaseline,
     availableMs:time.at-Date.parse(from), eligibleDemand:fmt(demand.remaining)};
-  if (steps===0n) return {...result,state:'unavailable',quantity:'0'};
+  if (compareMenu) result.quantityLimits=Object.fromEntries(upper.map(([key,count])=>[key,fmt(times(step,[count,1n]))]));
+  if (steps===0n && !compareMenu) return {...result,state:'unavailable',quantity:'0'};
 
   const evaluated = [];
   const menu = [...input.trials].sort((a,b)=>Math.sign(Number(compareExact(parse(b.quantity),parse(a.quantity)))));
   for (const trial of menu) {
     const quantity = fmt(parse(trial.quantity));
     const q = parse(quantity);
-    if (compareExact(q,parse(upperQuantity))>0n || compareExact(q,times(step,[quotient(q,step),1n]))!==0n) continue;
+    const exclusion = compareExact(q,times(step,[quotient(q,step),1n]))!==0n?'production-increment':
+      compareExact(q,parse(upperQuantity))>0n?binding:null;
+    if (exclusion) {
+      if (compareMenu) evaluated.push({quantity,blockers:[exclusion],missing:[]});
+      continue;
+    }
     const [n,d] = times(q,[BigInt(HOUR)*rate[1],rate[0]]);
     const runtimeMs = Number((n+d-1n)/d);
-    if (runtimeMs>time.at-Date.parse(from)) continue;
+    if (runtimeMs>time.at-Date.parse(from)) {
+      if (compareMenu) evaluated.push({quantity,blockers:[time.rule],missing:[]});
+      continue;
+    }
     const candidate = {factory,product:scope.product,unit:scope.unit,id:'optional:'+scope.run,requirement:'optional:'+scope.run,
       revision:idOfTrial(scope.basis,quantity),quantity,start:from,finish:new Date(Date.parse(from)+runtimeMs).toISOString()};
-    const {report,impact} = checks(input,trial,candidate,demand);
+    const started = observeChecks?performance.now():0;
+    const {report,impact} = checks(input,trial,candidate,demand,compareMenu);
+    if (observeChecks) observeChecks(performance.now()-started);
     const blockers = Object.keys(report).filter(key=>report[key]==='breach');
     const missing = Object.keys(report).filter(key=>report[key]==='unknown');
     const evaluation = {quantity, finish:candidate.finish, runtimeMs, checks:report, blockers, missing, ...impact};
     evaluated.push(evaluation);
     if (blockers.length || missing.length) continue;
-    const expected = benefits(input,candidate,demand);
     const use = materials.map(row => ({id:row.id,unit:row.unit,quantity:fmt(times(parse(row.perUnit),q))}));
+    if (compareMenu) {
+      evaluation.materialUse=use;
+      const acquisition=trial.acquisition, loss=trial.obsolescence;
+      evaluation.materialAcquisition=tied(acquisition,scope,asOf) && acquisition.quantity===quantity &&
+        acquisition.coverage==='all-additional-material' && acquisition.currency===impact.payment?.currency &&
+        amount(acquisition.amount)?{amount:acquisition.amount,currency:acquisition.currency}:null;
+      evaluation.obsolescence=tied(loss,scope,asOf) && loss.quantity===quantity && loss.unit===scope.unit &&
+        loss.through===input.through && amount(loss.exposedQuantity) &&
+        compareExact(parse(loss.exposedQuantity),q)<=0n?loss.exposedQuantity:null;
+      evaluation.demandCovered=quantity;
+      evaluation.benefit=menuBenefits(input,candidate,demand,trial);
+      continue;
+    }
+    const expected = benefits(input,candidate,demand);
     const limitingTrial = evaluated.find(row => row.blockers.length);
     return {...result,state:expected.justified?'supported-controlled':'scenario',quantity,evaluated,
       binding:quantity===upperQuantity?binding:limitingTrial?.blockers[0]??'tested-candidate-menu',
@@ -343,6 +428,7 @@ export function evaluateControlledOpportunity(study, {factory, currentSnapshot})
         materialUse:use, demandCovered:quantity, downtimeImpact:null, ...impact,
         financial:report, benefit:expected}};
   }
+  if (compareMenu) return {...result,state:'menu-evaluated',evaluated,quantity:null};
   const breach = evaluated.find(row=>row.blockers.length);
   const gaps = [...new Set(evaluated.flatMap(row=>row.missing))];
   return {...result,evaluated, state:gaps.length||evaluated.length===0?'incomplete':'unavailable',quantity:null,
