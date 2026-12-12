@@ -100,13 +100,17 @@ Use identical evidence and constraints for Phase 2 deterministic dispatch and op
 Existing Phase 2 approvals apply existing eligible orders. Keep new lots advisory until separately authorized design establishes how new production intent joins the existing Warehouse and Planning flows. Reuse recommendation, revision and retry bindings. Revalidate current policies, scope, permissions, eligible receipt/ownership events, protected work and material under the applicable transaction boundary before future operational application. A stale or partially validated proposal cannot write. Advanced Planning and automatic adoption remain disabled during the proposed shadow evaluation.
 
 
+## Phase 3E.1 · Bounded production opportunity evaluation
+
+[The read-only evaluation foundation](aps-phase-3e1-production-opportunity.md) implements a controlled, same-input comparison for one continuous-run lot and a canonical evidence-gap diagnostic. It uses FL-MM-APS3-03, separately checks physical capacity and financial outcomes, and provides no operational admission. D7a–D7d, genuine forecast qualification and live activation retain separate gates.
+
 ## Phase 3E · Recovery-aware demand coverage
 
 For each product, unit and delivery window, compare eligible available finished goods, existing eligible incoming production, unfinished lots with a supported completion route, Quality-approved rework, and replacement production for the remaining requirement. Reuse the existing Sales allocation, Production completion, Quality disposition and release, Warehouse custody and receipt, and Planning scheduling contracts. Preserve reservations and approved active work.
 
 A candidate records source lot or order, usable quantity and yield bounds, required operations and capabilities, usable date through Quality and receipt, materials, incremental costs, and impact on warehouse occupancy and invested capital. Bind each source unit to one path. Unfinished inventory contributes conditional supply after a verified finishing route. Rejected quantities require authorized disposition or rework, Quality release and applicable receipt before finished supply becomes eligible. Keep an unknown yield or date visible and leave unsupported customer assignment unresolved.
 
-Compare candidates on the same approved customer delivery requirements and protected constraints. First protect applicable customer priority, shipment terms and due dates. Among operationally feasible alternatives, prefer recovery when its incremental cost and risk justify the service and capital trade-off. Compare each candidate with the same-input no-action and replacement baselines. Treat unverified recovery as a scenario and leave net requirements open. PO-0001205 is lineage evidence for this design and creates no recovery or production authority. Phase 3E remains future design.
+Compare candidates on the same approved customer delivery requirements and protected constraints. First protect applicable customer priority, shipment terms and due dates. Among operationally feasible alternatives, prefer recovery when its incremental cost and risk justify the service and capital trade-off. Compare each candidate with the same-input no-action and replacement baselines. Treat unverified recovery as a scenario and leave net requirements open. PO-0001205 is lineage evidence for this design and creates no recovery or production authority. Recovery remains a separate future opportunity path.
 
 ## Phase 3A implemented scope
 

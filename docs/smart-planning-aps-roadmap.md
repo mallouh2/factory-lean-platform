@@ -183,3 +183,7 @@ The [forecast foundation closure](aps-phase-3b3e-evidence-reconciliation.md) pre
 ### Phase 3D financial sequence
 
 The [approved simplified sequence](aps-phase-3d-financial-architecture.md#development-sequence) is 3D.1 exact valuation, 3D.2 simplified settings and estimated costs, 3D.3 periodic liquidity, then 3D.4 integrated advisory. [3D.1](aps-phase-3d1-capital.md) is complete. The [3D.2 settings and estimates](aps-phase-3d2-financial-settings.md) passed installed local acceptance. The detailed invoice, settlement and separate budget modules were superseded. 3E and separately evidence-gated 3B.4 remain in the roadmap.
+
+### Phase 3E.1 production opportunity evaluation
+
+[Phase 3E.1](aps-phase-3e1-production-opportunity.md) adds the controlled single-lot evaluation and live evidence-gap diagnostic. The next bounded slice is read-only authoritative run continuity and expiry review after separate approval. Recovery of unfinished or rejected output remains a separate later opportunity path.
