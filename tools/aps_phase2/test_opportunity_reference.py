@@ -43,3 +43,39 @@ class OpportunityReference(unittest.TestCase):
         self.assertEqual(check(held, fixed).demand, check(snapshot, fixed).demand)
         with self.assertRaisesRegex(InvalidSchedule, "maintenance"):
             check(held, candidate)
+
+    def test_recovery_and_replacement_keep_the_fixed_service_baseline(self):
+        prior = Order("prior", "pipe", "pipe", 20,
+                      ((Lot("prior", 20, continuous_lines=("extrusion",)),),),
+                      purpose="replenishment", mandatory=True, protected=True,
+                      original=("extrusion", 0, 1))
+
+        def customer(key, quantity, resource, raw):
+            return Order(key, "pipe", "pipe", quantity,
+                         ((Lot(key, quantity, (("customer", quantity),),
+                               staging=(("resin", raw),), continuous_lines=(resource,),
+                               allowed_lines=(resource,)),),), mandatory=True)
+
+        snapshot = Snapshot(
+            "REC01", 9, 3600,
+            (Line("extrusion", "pipe", ((0, 9),)), Line("finish", "pipe", ((0, 9),))),
+            (Capability("extrusion", "pipe", 20), Capability("finish", "pipe", 60)),
+            (prior, customer("replacement", 100, "extrusion", 200)),
+            (Demand("customer", 100, authorized_delivery=8, delivery_lead=1, product="pipe"),),
+            materials=(Material("resin", 200),),
+            transitions=tuple(Transition(line, "pipe", "pipe", Profile("verified", line, scrap=()))
+                              for line in ("extrusion", "finish")),
+        )
+        fixed = Run("prior", "extrusion", 0, 0, 1)
+        new = check(snapshot, (fixed, Run("replacement", "extrusion", 2, 2, 7)))
+        combined = replace(snapshot,
+                           orders=(prior, customer("recovered", 60, "finish", 10),
+                                   customer("remaining", 40, "extrusion", 80)))
+        paths = (Run("recovered", "finish", 2, 2, 3), Run("remaining", "extrusion", 3, 3, 5))
+        mixed = check(combined, (fixed, *paths))
+        self.assertEqual(new.occupancy[0], mixed.occupancy[0])
+        self.assertEqual(sum(r.end - r.production for r in paths), 3)
+        with self.assertRaisesRegex(InvalidSchedule, "Material shortage"):
+            check(replace(combined, materials=(Material("resin", 89),)), (fixed, *paths))
+        with self.assertRaisesRegex(InvalidSchedule, "Protected interval changed"):
+            check(combined, (Run("prior", "extrusion", 1, 1, 2), *paths))
