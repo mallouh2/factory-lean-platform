@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import {freezeCapacityStudy} from '../src/services/aps3c-capacity-contract.mjs';
 import {evaluateControlledOpportunity, evaluateOpportunityContinuity, freezeControlledOpportunity,
   idOfTrial} from '../src/services/aps3e-opportunity.mjs';
+import {bindControlledContinuity,fixedWorkRevision,replayControlledContinuity} from '../src/services/aps3e-continuity.mjs';
 
 const time = hour => new Date(Date.UTC(2026,11,12,hour)).toISOString();
 const day = '2026-12-12';
@@ -20,8 +21,8 @@ const capitalEvent = (id,kind,at,extra) => ({...external,id,claim:id,kind,at,ord
 
 function fixture({quantities=['8'], warehouseLimit='1000', openingOccupancy='0', stockMax='18', demand='11',
   rate='4', increment='4', available='500', limitHours=4, cash='200000', capitalLimit='100000', budget='60000',
-  quote=()=> '0', conversion=()=> '10', start=4}={}) {
-  const asOf = time(0), from = time(start), expires = time(start+limitHours), through = time(20);
+  quote=()=> '0', conversion=()=> '10', start=4, cutoff=0, expiresAt=start+limitHours}={}) {
+  const asOf = time(cutoff), from = time(start), expires = time(expiresAt), through = time(20);
   const physical = freezeCapacityStudy({
     evidence:'synthetic',scope:{...warehouseRow,zone:'zone'},asOf,until:through,locations:[{...warehouseRow,id:'zone'}],
     constraints:[{...warehouseRow,id:'positions',resource:'zone',dimension:'positions',unit:'position',mandatory:true}],
@@ -43,9 +44,9 @@ function fixture({quantities=['8'], warehouseLimit='1000', openingOccupancy='0',
   const rawSlice = {id:'raw-stock',stage:'raw',item:'plastic',unit:'kg',pool:'raw'};
   const capitalStudy = {factory:scope.factory,currency:'QAR',start:asOf,asOf,end:through,
     coverage:{...external,scope:'whole-factory',complete:true,start:asOf,end:through},
-    events:[{...external,id:'opening-raw',claim:'owned-opening',state:'actual',kind:'opening',at:asOf,order:0,
+    events:[{...external,id:'opening-raw',claim:'owned-opening',state:'actual',kind:'opening',at:asOf,availableAt:asOf,order:0,
       slice:rawSlice,quantity:'1000',ownership:{...external,state:'owned',effectiveAt:asOf},
-      cost:{...external,status:'actual',currency:'QAR',amount:'100',recognizedAt:asOf}}],
+      cost:{...external,status:'actual',currency:'QAR',amount:'100',recognizedAt:asOf,availableAt:asOf}}],
     ceilings:capitalLimit===null?[]:[{...external,currency:'QAR',at:asOf,amount:capitalLimit}]
   };
   const trials = quantities.map(quantity => {
@@ -275,4 +276,108 @@ test('scope isolation, immutable inputs, source revisions and expiry binding', (
   assert.equal(evaluate({...input,continuity:{...input.continuity,configuration:'wrong'}}).state,'incomplete');
   assert.equal(evaluate({...input,continuity:{...input.continuity,revision:'2'}}).state,'supported-controlled');
   assert.notEqual(freezeControlledOpportunity({...input,continuity:{...input.continuity,revision:'2'}}).id,study.id);
+});
+
+function continuityFixture(options={}) {
+  const initial = fixture({quantities:['250'],increment:'10',rate:'50',demand:'250',expiresAt:14,
+    stockMax:'500',...options});
+  const opportunity = bindControlledContinuity(freezeControlledOpportunity(initial));
+  const event = (kind,hour,extra={})=>({...reference,...opportunity.scope,opportunity:opportunity.id,
+    id:kind,kind,at:time(hour),availableAt:time(hour),...extra});
+  const recording = (good,hour=5,extra={})=>event('recording',hour,{entry:'recording',allocation:'optional-share',
+    purpose:'optional',allocationSource:'controlled-optional-allocation',sequence:1,qualityRevision:'quality-v1',
+    good,rejected:'0',unfinished:'0',usableFinished:'0',scrapKg:'0',...extra});
+  const observed = (hour,quantity='120',options={})=>{
+    const data = fixture({quantities:[quantity],increment:initial.production.increment,rate:initial.production.rate,
+      demand:quantity,start:hour,cutoff:hour,expiresAt:14,stockMax:'500',...options});
+    data.production.fixedWork=structuredClone(initial.production.fixedWork);
+    data.sourceBoundary=initial.from;
+    data.continuity={...reference,mode:'observed',state:'continuous',at:time(hour),availableAt:time(hour),produced:'0'};
+    return data;
+  };
+  const review = (hour, overrides={})=>{
+    const {assessment,...changes}=overrides;
+    const reassessment=assessment?freezeControlledOpportunity(assessment):null;
+    return replayControlledContinuity(opportunity,{scope:opportunity.scope,cutoff:time(hour),
+      events:[event('physical-start',4),event('continuity-span',hour,{from:time(4)})],
+      output:[recording('100')],outputCoverage:event('complete-optional-attribution',hour,{from:time(4)}),
+      reassessment,currentSnapshot:reassessment?.id,currentBaseline:fixedWorkRevision(reassessment?.production.fixedWork),
+      ...changes});
+  };
+  return {opportunity,event,recording,observed,review};
+}
+
+test('continuity A/E: shutdown expires 150 m and later benign evidence cannot reopen it',()=>{
+  const {event,review,observed,opportunity}=continuityFixture();
+  const closed=review(6,{events:[event('shutdown',6),event('physical-start',4)]});
+  assert.deepEqual([closed.state,closed.produced,closed.expiredQuantity],['expired','100','150']);
+  assert.equal(review(7,{previous:closed,assessment:observed(7)}).state,'expired');
+  assert.equal(review(7,{scope:{...opportunity.scope,run:'replacement-run'},previous:closed}).eligibleQuantity,null);
+  const small=continuityFixture({quantities:['8'],increment:'4',rate:'4',demand:'11',stockMax:'18'});
+  const r06=small.review(6,{events:[small.event('shutdown',6)],output:[small.recording('4')]});
+  assert.deepEqual([r06.produced,r06.expiredQuantity],['4','4']);
+  for(const kind of ['run-ending-breakdown','product-change','recipe-change','line-transfer','new-setup','new-startup','run-ended']){
+    assert.equal(review(6,{events:[event(kind,6)]}).reason,kind);
+  }
+});
+
+test('continuity B/D: same-run pause requires closure, physical evidence and bounded reassessment',()=>{
+  const {event,review,observed}=continuityFixture();
+  const beginning=[event('physical-start',4),event('continuity-span',5,{from:time(4),id:'before-stop'}),event('stop',5)];
+  assert.equal(review(6,{events:beginning,assessment:observed(6)}).state,'paused');
+  const resume=event('physical-resume',6,{stop:'stop',disposition:'verified-preserved',engineeringEvidence:'approved-process-observation'});
+  const continued=[...beginning,resume,event('shift-boundary',6),event('continuity-span',7,{from:time(6)})];
+  assert.equal(review(7,{events:continued}).reason,'current-reassessment-required');
+  const active=review(7,{events:continued,assessment:observed(7)});
+  assert.deepEqual([active.state,active.remaining,active.eligibleQuantity,active.availableMs],['eligible','150','120',7*3600000]);
+  assert.equal(review(7,{events:continued.map(row=>row===resume?{...row,engineeringEvidence:null}:row),
+    assessment:observed(7)}).state,'paused');
+  assert.equal(review(14,{events:continued}).reason,'window-expired');
+});
+
+test('continuity C/F: projected and incomplete histories, attribution, rejected output and exhaustion',()=>{
+  const {event,recording,review}=continuityFixture();
+  assert.equal(review(3,{events:[],output:[]}).state,'conditional');
+  assert.equal(review(6,{events:[],runningDisplay:true}).state,'paused');
+  assert.equal(review(6,{outputCoverage:null}).remaining,null);
+  assert.equal(review(6,{output:[recording('100',5,{allocation:null})]}).produced,null);
+  assert.equal(review(6,{output:[recording('100',5,{purpose:'customer'})]}).produced,null);
+  const measured=review(6,{output:[recording('100',5,{rejected:'10',unfinished:'10',scrapKg:'2'})]});
+  assert.deepEqual([measured.produced,measured.remaining,measured.breakdown.usableFinished],['120','130','0']);
+  assert.equal(review(6,{output:[recording('100',5,{usableFinished:'50'})]}).remaining,null);
+  assert.equal(review(6,{output:[recording('250')]}).state,'exhausted');
+  assert.equal(review(6,{events:[event('shutdown',6)],outputCoverage:null}).expiredQuantity,null);
+});
+
+test('continuity G: current customer, Warehouse and financial changes withhold further quantity',()=>{
+  const {review,observed,event}=continuityFixture();
+  const protectedPlan=observed(7);
+  protectedPlan.production.fixedWork.push(fixed('new-customer','customer',7,9,10));
+  assert.equal(review(7,{assessment:protectedPlan}).constraint,'confirmed-customer');
+  assert.equal(review(7,{assessment:protectedPlan,currentBaseline:'old'}).reason,'current-reassessment-required');
+  assert.equal(review(7,{assessment:observed(7),currentSnapshot:'old'}).constraint,'stale');
+  assert.equal(review(7,{assessment:observed(7,'120',{warehouseLimit:'119'})}).constraint,'warehouse');
+  assert.equal(review(7,{assessment:observed(7,'120',{budget:'1',quote:()=> '10'})}).constraint,'budget');
+  assert.equal(review(7,{events:[event('physical-start',4),event('shift-boundary',6),
+    event('continuity-span',7,{from:time(4)})],assessment:observed(7)}).state,'eligible');
+  assert.equal(review(7,{events:[event('physical-start',2),event('continuity-span',7,{from:time(4)})],
+    assessment:observed(7)}).state,'eligible');
+});
+
+test('continuity replay is deterministic across duplicates, late evidence and exact corrections',()=>{
+  const {event,review,recording,opportunity}=continuityFixture();
+  const stop=event('shutdown',6,{availableAt:time(8)});
+  const start=event('physical-start',4);
+  assert.equal(review(7,{events:[stop,start,start]}).terminal,null);
+  const corrected=recording('90',5,{id:'corrected',sequence:2,qualityRevision:'quality-v2',availableAt:time(8)});
+  const rows=[recording('100'),corrected];
+  const a=review(8,{events:[stop,start,start],output:rows});
+  const b=review(8,{events:[start,stop],output:[...rows].reverse()});
+  assert.deepEqual(a,b);
+  assert.deepEqual([a.state,a.produced,a.expiredQuantity],['expired','90','160']);
+  assert.equal(review(7,{events:[start,{...start,revision:'different'}]}).reason,'event-evidence-conflict');
+  assert.equal(review(8,{output:[...rows,recording('90',5,{id:'duplicate-allocation',entry:'different-entry'})]}).remaining,null);
+  for(const field of ['factory','product','line','run']){
+    assert.equal(review(7,{scope:{...opportunity.scope,[field]:'foreign'}}).reason,'scope-or-cutoff-mismatch');
+  }
 });

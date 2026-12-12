@@ -146,9 +146,11 @@ function productionBounds(study) {
       !holds.every(row => row.kind==='maintenance'))
     return {missing:'fixed-work-or-maintenance'};
   const predecessor = baseline.find(row => row.id===scope.order && row.line===scope.line);
+  const predecessorEnd = study.continuity?.mode==='observed' && instant(study.sourceBoundary) &&
+    study.sourceBoundary<=from ? study.sourceBoundary : from;
   if (!predecessor || predecessor.product!==scope.product || predecessor.unit!==scope.unit ||
       predecessor.configuration!==scope.configuration || predecessor.recipe!==scope.recipe ||
-      predecessor.specification!==scope.specification || predecessor.until!==from)
+      predecessor.specification!==scope.specification || predecessor.until!==predecessorEnd)
     return {missing:'adjacent-source-production'};
   const limits = [{at:work.finish, rule:work.finish===Date.parse(expires)?'continuous-time':'working-calendar'}];
   for (const row of [...baseline,...holds]) {

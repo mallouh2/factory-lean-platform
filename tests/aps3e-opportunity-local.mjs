@@ -4,6 +4,7 @@ import path from 'node:path';
 import {demandCoverageSelect,reconcileDemandCoverage} from '../src/services/aps3a-coverage.mjs';
 import {collectCanonicalShadowOpening} from '../src/services/aps3b-shadow-opening.mjs';
 import {reviewCanonicalOpportunity} from '../src/services/aps3e-opportunity.mjs';
+import {readCanonicalContinuity} from '../src/services/aps3e-continuity.mjs';
 import {withDemandEvidenceConnection} from './production-recording-full-app/demand-evidence-connection.mjs';
 
 const root='D:/FactoryLean/Preview/review-20261108';
@@ -40,6 +41,14 @@ const report=await connect(async query=>{
   const wrongLine=reviewCanonicalOpportunity(opening,{...scope,line:foreign},coverage);
   const wrongRun=reviewCanonicalOpportunity(opening,{...scope,run:foreign},coverage);
   const wrongFactory=reviewCanonicalOpportunity(opening,{...scope,factory:foreign},coverage);
+  const continuity=await readCanonicalContinuity(query,opening,scope,coverage);
+  assert.equal(continuity.state,'paused');
+  assert.equal(continuity.evidence.activeRun,true);
+  assert.equal(continuity.eligibleQuantity,null);
+  for(const field of ['factory','product','line','run']){
+    const invalid=await readCanonicalContinuity(query,opening,{...scope,[field]:foreign},coverage);
+    assert.match(invalid.state,/^outside-/);
+  }
   assert.equal(result.state,'incomplete');
   assert.equal(result.forecastQualified,false);
   assert.equal(result.operational,false);
@@ -50,7 +59,7 @@ const report=await connect(async query=>{
   const [read]=await query("select jsonb_build_object('readOnly',current_setting('transaction_read_only')='on','visibility',pg_current_snapshot()::text);");
   assert.deepEqual(read,{readOnly:true,visibility:opening.opening.visibility});
   await query('rollback;');
-  return {...result,product:opening.evidenceStatus.code,sourceMode:scope.run?'observed-source':'projected-source',
+  return {...result,continuityReview:continuity,product:opening.evidenceStatus.code,sourceMode:scope.run?'observed-source':'projected-source',
     wrongLine:wrongLine.state,wrongRun:wrongRun.state,truncated:opening.truncation,readOnly:true};
 });
 
